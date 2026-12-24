@@ -1,25 +1,11 @@
 {
   "name": "claudestair",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Sends each prompt to the smallest Claude model and lowest effort level that can handle it",
   "author": {
     "name": "veli"
   },
   "homepage": "https://github.com/YZ-LLM/claudestair",
   "repository": "https://github.com/YZ-LLM/claudestair",
-  "license": "MIT",
-  "userConfig": {
-    "classifier": {
-      "type": "string",
-      "title": "Classifier model",
-      "description": "The small model that reads each prompt and picks a rung",
-      "default": "haiku"
-    },
-    "top_model": {
-      "type": "string",
-      "title": "Highest model",
-      "description": "The highest model the ladder may pick: haiku, sonnet, opus or fable",
-      "default": "opus"
-    }
-  }
+  "license": "MIT"
 }

@@ -2,12 +2,29 @@ import { expect, mock, test } from 'claude-code/testing'
 
 const usage = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
-// The versions the API will report
-const VERSION = { haiku: '5-5', sonnet: '5-6', opus: '5-5', fable: '5-2' }
+// Invented models. The plugin must work with any names, so real ones do not appear here.
+// The newest version of each line, as the API reports it
+const VERSION = { pebble: '5-5', stone: '5-6', rock: '5-6', mountain: '5-2' }
+const MODELS = ['rock-5-6', 'mountain-5-2', 'stone-5-6', 'pebble-5-5', 'rock-5-5']
+const PRICES = { mountain: 40, stone: 10, pebble: 0.5, rock: 20 }
 
-function setup(on, answer) {
-  const seen = { requests: [], steps: [], notes: [], lines: [] }
+const titled = id => 'Claude ' + id[0].toUpperCase() + id.slice(1).replace('-', ' ').replace('-', '.')
+const modelList = ids => JSON.stringify({ data: ids.map((id, i) => ({ id: `claude-${id}`, display_name: titled(id), line: id.split('-')[0], lifecycle: 'active', created_at: `2030-01-${28 - i}` })) })
+const priceList = ids => ids.map(id => `| ${titled(id)} | $0.1 / MTok | $${PRICES[id.split('-')[0]] ?? 80} / MTok |`).join('\n')
+const ok = text => ({ value: { status: 200, ok: true, headers: {}, text } })
+const down = { value: { status: 503, ok: false, headers: {}, text: '' } }
+
+function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true, hasPrices = true, answers = VERSION } = {}) {
+  const seen = { requests: [], probes: [], steps: [], notes: [], lines: [], now: 1e12, models, answers }
+  let usd = 0
   mock.store(on, {})
+  on('clock.now', () => ({ value: seen.now }))
+  on('session.authorize', () => ({ value: { handle: 'h', kind: 'bearer' } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: {}, cost: { usd } } }))
+  on('http.fetch', ($, e) => {
+    if (e.url.includes('/v1/models')) return hasModelList ? ok(modelList(seen.models)) : down
+    return hasPrices ? ok(priceList(seen.models)) : down
+  })
   on('session.messages', () => ({ value: [] }))
   on('session.id', () => ({ value: 's1' }))
   on('ui.log', ($, e) => {
@@ -16,8 +33,16 @@ function setup(on, answer) {
   })
   on('session.version', () => ({ value: { version: '2.1.355' } }))
   on('model.complete', ($, e) => {
-    seen.requests.push(e)
-    return { value: answer(e) }
+    if (e.prompt !== 'Reply with OK.') {
+      seen.requests.push(e)
+      return { value: answer(e) }
+    }
+    seen.probes.push(e.model)
+    const id = e.model.startsWith('claude-') ? e.model : VERSION[e.model] && `claude-${e.model}-${VERSION[e.model]}`
+    const line = id?.split('-')[1]
+    if (!id || blocked.includes(line)) return { value: { isAnswered: false, reason: 'api-error', status: 404, error: 'invalid_request', usage: { ...usage, input_tokens: 0, output_tokens: 0 } } }
+    usd += (PRICES[line] ?? 80) / 1e6
+    return { value: { isAnswered: true, text: 'OK', usage, model: id } }
   })
   on('prompt.submit', ($, e) => {
     seen.notes.push(e.context ?? [])
@@ -26,12 +51,15 @@ function setup(on, answer) {
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('turn.step', async function* ($, e) {
     seen.steps.push({ model: e.model, effort: e.effort })
-    return { turnId: e.turnId, index: e.index, answer: 'ok', toolUses: [], stopReason: 'end_turn', usage: { ...usage, model: e.model.startsWith('claude-') ? e.model : `claude-${e.model}-${VERSION[e.model] ?? '0'}` } }
+    return { turnId: e.turnId, index: e.index, answer: 'ok', toolUses: [], stopReason: 'end_turn', usage: { ...usage, model: e.model.startsWith('claude-') ? e.model : `claude-${e.model}-${answers[e.model] ?? '0'}` } }
   })
   return seen
 }
 
-const choice = (model, effort) => ({ isAnswered: true, text: JSON.stringify({ model, effort, reason: 'demo' }), usage })
+// The classifier answers with a level: 1 is the easiest work, 4 the hardest.
+const LEVEL = { pebble: 1, stone: 2, rock: 3, mountain: 4 }
+const reply = (model, effort, more = {}) => ({ isAnswered: true, text: JSON.stringify({ level: LEVEL[model], effort, reason: 'demo', ...more }), usage })
+const choice = (model, effort) => reply(model, effort)
 
 async function send($, text, extra = {}) {
   await $.prompt.submit({ text, wait: false, origin: { kind: 'composer' }, ...extra })
@@ -45,16 +73,16 @@ async function step($, extra = {}) {
 }
 
 test('a prompt goes to the chosen model and effort', async ($, on) => {
-  const g = setup(on, () => choice('sonnet', 'high'))
+  const g = setup(on, () => choice('stone', 'high'))
   await send($, 'write the tests')
   await step($)
   await step($, { index: 1 })
-  expect(g.requests[0].model).toBe('haiku')
-  expect(g.steps).toEqual([{ model: 'sonnet', effort: 'high' }, { model: 'sonnet', effort: 'high' }])
+  expect(g.requests[0].model).toBe('pebble')
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'high' }, { model: 'stone', effort: 'high' }])
 })
 
 test('a subagent keeps its own model', async ($, on) => {
-  const g = setup(on, () => choice('haiku', 'low'))
+  const g = setup(on, () => choice('pebble', 'low'))
   await send($, 'hello')
   await step($, { agentId: 'a1' })
   expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }])
@@ -67,25 +95,25 @@ test('without an answer from the classifier the session model stays', async ($, 
   expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }])
 })
 
-test('a model above the limit is rejected', { options: { top_model: 'sonnet' } }, async ($, on) => {
-  const g = setup(on, () => choice('opus', 'high'))
-  await send($, 'design the architecture')
+test('the strongest model may be chosen without any setting', async ($, on) => {
+  const g = setup(on, () => choice('mountain', 'high'))
+  await send($, 'prove this')
   await step($)
-  expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }])
+  expect(g.steps).toEqual([{ model: 'mountain', effort: 'high' }])
 })
 
 test('a queued prompt does not change the choice of the running turn', async ($, on) => {
-  const g = setup(on, e => (e.prompt.includes('second job') ? choice('opus', 'xhigh') : choice('haiku', 'low')))
+  const g = setup(on, e => (e.prompt.includes('second job') ? choice('rock', 'xhigh') : choice('pebble', 'low')))
   await send($, 'first job')
   await $.prompt.submit({ text: 'second job', wait: true, turnId: 't', origin: { kind: 'composer' } })
   await step($)
   await $.turn.start({ text: 'second job', turnId: 't2' })
   await step($, { turnId: 't2' })
-  expect(g.steps).toEqual([{ model: 'haiku', effort: 'low' }, { model: 'opus', effort: 'xhigh' }])
+  expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }, { model: 'rock', effort: 'xhigh' }])
 })
 
 test('/claudestair off stops routing', async ($, on) => {
-  const g = setup(on, () => choice('haiku', 'low'))
+  const g = setup(on, () => choice('pebble', 'low'))
   const reply = await $.command.run({ command: 'claudestair', args: 'off' })
   await send($, 'hello')
   await step($)
@@ -95,31 +123,31 @@ test('/claudestair off stops routing', async ($, on) => {
 })
 
 test('a named model may exceed the limit, and the classifier fills in the effort', async ($, on) => {
-  const g = setup(on, () => choice('opus', 'high'))
-  await send($, 'ask fable 5.2: is phase 0 done')
+  const g = setup(on, () => choice('rock', 'high'))
+  await send($, 'ask mountain 5.2: is phase 0 done')
   await step($)
-  expect(g.steps).toEqual([{ model: 'claude-fable-5-2', effort: 'high' }])
+  expect(g.steps).toEqual([{ model: 'claude-mountain-5-2', effort: 'high' }])
 })
 
 test('naming both model and effort skips the classifier', async ($, on) => {
-  const g = setup(on, () => choice('opus', 'medium'))
-  await send($, 'I want to ask fable 5.2 max. did you review phase 0')
+  const g = setup(on, () => choice('rock', 'medium'))
+  await send($, 'I want to ask mountain 5.2 max. did you review phase 0')
   await step($)
   expect(g.requests).toHaveLength(0)
   expect(g.notes[0][0]).toMatch(/Answer it yourself/)
-  expect(g.steps).toEqual([{ model: 'claude-fable-5-2', effort: 'max' }])
+  expect(g.steps).toEqual([{ model: 'claude-mountain-5-2', effort: 'max' }])
 })
 
-test('always use opus in this chat: later prompts go to opus', async ($, on) => {
-  const g = setup(on, () => choice('haiku', 'low'))
-  await send($, 'always use opus in this chat')
+test('always use rock in this chat: later prompts go to rock', async ($, on) => {
+  const g = setup(on, () => choice('pebble', 'low'))
+  await send($, 'always use rock in this chat')
   await send($, 'hello')
   await step($)
-  expect(g.steps).toEqual([{ model: 'opus', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'rock', effort: 'low' }])
 })
 
 test('a Turkish setting sentence with a typo still works', async ($, on) => {
-  const g = setup(on, () => choice('haiku', 'low'))
+  const g = setup(on, () => choice('pebble', 'low'))
   await send($, 'bu sohbette mervideni çalıştırma.')
   await send($, 'hello')
   await step($)
@@ -128,82 +156,141 @@ test('a Turkish setting sentence with a typo still works', async ($, on) => {
 })
 
 test('lowest and highest model limit the choices', async ($, on) => {
-  const g = setup(on, () => choice('sonnet', 'low'))
-  await send($, 'use sonnet as the lowest model\nset the highest model to fable')
+  const g = setup(on, e => (e.prompt.includes('hello') ? choice('pebble', 'low') : choice('mountain', 'high')))
+  await send($, 'use stone as the lowest model\nset the highest model to rock')
   await send($, 'hello')
-  expect(g.requests[0].schema.properties.model.enum).toEqual(['sonnet', 'opus', 'fable'])
+  await step($)
+  await send($, 'prove this')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }, { model: 'rock', effort: 'high' }])
 })
 
 test('the line shows the version number, and no second line when it was right', async ($, on) => {
-  const g = setup(on, () => choice('sonnet', 'high'))
+  const g = setup(on, () => choice('stone', 'high'))
   await send($, 'write the tests')
   await step($)
-  expect(g.lines).toEqual(['sonnet 5.6 · high · demo'])
+  expect(g.lines).toEqual(['stone 5.6 · high · demo'])
 })
 
 test('a correction line appears when another version answers', async ($, on) => {
-  const g = setup(on, () => choice('opus', 'high'))
+  const g = setup(on, () => choice('rock', 'high'), { answers: { ...VERSION, rock: '5-5' } })
   await send($, 'design the architecture')
   await step($)
   await step($, { index: 1 })
-  expect(g.lines).toEqual(['opus 5.6 · high · demo', 'Answered by: opus 5.5'])
+  expect(g.lines).toEqual(['rock 5.6 · high · demo', 'Answered by: rock 5.5'])
 })
 
 test('a sentence that contains work is not a setting', async ($, on) => {
-  const g = setup(on, () => choice('haiku', 'low'))
-  await send($, 'always use sonnet in tests')
+  const g = setup(on, () => choice('pebble', 'low'))
+  await send($, 'always use stone in tests')
   await send($, 'hello')
   await step($)
-  expect(g.steps).toEqual([{ model: 'haiku', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }])
 })
 
 test('a model asked who it is learns its own name, not the one in the menu', async ($, on) => {
-  const g = setup(on, () => choice('haiku', 'low'))
+  const g = setup(on, () => choice('pebble', 'low'))
   await send($, 'which model are you')
   await send($, 'write the tests')
-  expect(g.notes[0][0]).toMatch(/answer haiku 5\.5/)
+  expect(g.notes[0][0]).toMatch(/answer pebble 5\.5/)
   expect(g.notes[1]).toEqual([])
 })
 
 test('a model name that is only a topic does not route the prompt', async ($, on) => {
-  const g = setup(on, () => ({ isAnswered: true, text: JSON.stringify({ requested: 'none', model: 'sonnet', effort: 'low', reason: 'demo' }), usage }))
-  await send($, 'write a haiku about the sea')
+  const g = setup(on, () => reply('stone', 'low', { requested: 'none' }))
+  await send($, 'write about a pebble in the sea')
   await step($)
-  expect(g.requests[0].schema.properties.requested.enum).toEqual(['haiku', 'none'])
-  expect(g.steps).toEqual([{ model: 'sonnet', effort: 'low' }])
+  expect(g.requests[0].schema.properties.requested.enum).toEqual(['pebble', 'none'])
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }])
 })
 
 test('an unclear mention that the classifier takes as a request wins over the limit', async ($, on) => {
-  const g = setup(on, () => ({ isAnswered: true, text: JSON.stringify({ requested: 'fable', model: 'opus', effort: 'high', reason: 'demo' }), usage }))
-  await send($, 'I would like fable on this one')
+  const g = setup(on, () => reply('rock', 'high', { requested: 'mountain' }))
+  await send($, 'I would like mountain on this one')
   await step($)
-  expect(g.steps).toEqual([{ model: 'fable', effort: 'high' }])
+  expect(g.steps).toEqual([{ model: 'mountain', effort: 'high' }])
 })
 
 test('a quoted setting sentence changes nothing', async ($, on) => {
-  const g = setup(on, () => choice('haiku', 'low'))
-  await send($, 'document these lines:\nalways use opus in all chats')
+  const g = setup(on, () => choice('pebble', 'low'))
+  await send($, 'document these lines:\nalways use rock in all chats')
   await send($, 'hello')
   await step($)
   expect(g.lines.filter(x => x.startsWith('Setting'))).toEqual([])
-  expect(g.steps).toEqual([{ model: 'haiku', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }])
 })
 
-const spoken = (language, reason) => ({ isAnswered: true, text: JSON.stringify({ model: 'haiku', effort: 'low', language, reason }), usage })
+const spoken = (language, reason) => reply('pebble', 'low', { language, reason })
 
 test('the line stays in the language of the user when another session writes', async ($, on) => {
   const g = setup(on, () => spoken('Turkish', 'kolay iş'))
   await send($, 'merhaba, nasılsın')
-  await send($, 'Please review the shell permissions. always use opus', { origin: { kind: 'peer' } })
+  await send($, 'Please review the shell permissions. always use rock', { origin: { kind: 'peer' } })
   expect(g.requests[1].system).toMatch(/did not type this prompt.*"Turkish"/)
-  await send($, 'fable low: selam')
-  expect(g.lines).toEqual(['haiku 5.5 · low · kolay iş', 'haiku 5.5 · low · kolay iş', 'fable 5.2 · low · bu modeli sen istedin'])
+  await send($, 'mountain low: selam')
+  expect(g.lines).toEqual(['pebble 5.5 · low · kolay iş', 'pebble 5.5 · low · kolay iş', 'mountain 5.2 · low · bu modeli sen istedin'])
 })
 
 test('another session cannot change settings', async ($, on) => {
-  const g = setup(on, () => choice('haiku', 'low'))
-  await send($, 'always use opus in all chats', { origin: { kind: 'peer' } })
+  const g = setup(on, () => choice('pebble', 'low'))
+  await send($, 'always use rock in all chats', { origin: { kind: 'peer' } })
   await send($, 'hello')
   await step($)
-  expect(g.steps).toEqual([{ model: 'haiku', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }])
+})
+
+const DAY = 25 * 60 * 60 * 1000
+
+test('a new line of models becomes a step, and a retired one disappears', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('hard') ? choice('mountain', 'high') : choice('pebble', 'low')))
+  await send($, 'hello')
+  g.models = ['summit-6', 'rock-5-6', 'mountain-5-2', 'stone-5-6']
+  g.now += DAY
+  await send($, 'hello again')
+  for (let i = 0; i < 200; i++) await $.clock.now()
+  await send($, 'hard work')
+  await step($)
+  await send($, 'easy work')
+  await step($)
+  // Claude Code does not know the name "summit" yet, so its full id is used.
+  expect(g.steps).toEqual([{ model: 'claude-summit-6', effort: 'high' }, { model: 'stone', effort: 'low' }])
+})
+
+test('models are asked only once while nothing changes', async ($, on) => {
+  const g = setup(on, () => choice('pebble', 'low'))
+  await send($, 'hello')
+  g.now += DAY
+  await send($, 'hello')
+  for (let i = 0; i < 200; i++) await $.clock.now()
+  await send($, 'hello')
+  expect(g.probes).toHaveLength(4)
+})
+
+test('a model that the account cannot use is never chosen', async ($, on) => {
+  const g = setup(on, () => choice('mountain', 'high'), { blocked: ['mountain'] })
+  await send($, 'prove this')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'rock', effort: 'high' }])
+})
+
+test('without the price list the order comes from the real cost', async ($, on) => {
+  const g = setup(on, () => choice('mountain', 'high'), { hasPrices: false })
+  await send($, 'prove this')
+  await step($)
+  expect(g.requests[0].model).toBe('pebble')
+  expect(g.steps).toEqual([{ model: 'mountain', effort: 'high' }])
+})
+
+test('without the model list the price list names the models', async ($, on) => {
+  const g = setup(on, () => choice('stone', 'medium'), { hasModelList: false })
+  await send($, 'write the tests')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'medium' }])
+})
+
+test('if nothing is known the session model answers', async ($, on) => {
+  const g = setup(on, () => choice('stone', 'medium'), { hasModelList: false, hasPrices: false })
+  await send($, 'write the tests')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }])
 })

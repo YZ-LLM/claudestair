@@ -12,16 +12,16 @@ claudestair, [Claude Code](https://code.claude.com/docs) için bir mod. Terminal
 
 ```text
 > http 409 ne demek
-  haiku 5.5 · low · kısa bilgi sorusu
+  küçük model · low · kısa bilgi sorusu
 
 > kullanıcı listesine sayfalama ekle ve testlerini yaz
-  sonnet 5.6 · medium · testli sıradan özellik
+  orta model · medium · testli sıradan özellik
 
 > login rastgele çöküyor, tekrar üretemiyorum, düzelt
-  opus 5.6 · high · nedeni belirsiz hata, dikkatli analiz
+  güçlü model · high · nedeni belirsiz hata, dikkatli analiz
 ```
 
-*Yukarıdaki satırlar örnektir. Gerekçeyi sınıflandırıcı yazar, bu yüzden sende farklı çıkar.*
+*Yukarıdaki satırlar örnektir. Gerekçeyi sınıflandırıcı yazar, bu yüzden sende farklı çıkar. Gerçek satırda modelin adı ve sürümü yazar.*
 
 > Bu bir topluluk projesidir. Anthropic tarafından yapılmadı ve Anthropic ile bağlantısı yoktur.
 
@@ -29,12 +29,11 @@ claudestair, [Claude Code](https://code.claude.com/docs) için bir mod. Terminal
 
 Küçük işler küçük modellerde çalışınca Claude kullanım limitin daha uzun yeter. claudestair bunun üzerine kuruldu:
 
-- **Alttan başlar.** Her prompt, yetmesi beklenen en küçük modele ve en düşük efora gider. Opus gerçekten gereken işlere kalır.
-- **Kontrolü ucuzdur.** Ek çağrı low eforlu Haiku ile yapılır. Denememizde 80 çağrı API fiyatıyla 0,016 $ tuttu. Bu, prompt başına yaklaşık 0,0002 $ eder.
-- **Tavanı vardır.** Sen izin vermeden Fable'ı kendiliğinden seçmez.
-- **Ölçümü iyi çıktı.** Seçilen basamaklar, her şeyi high eforlu Opus'a göndermenin yaklaşık yarısına mal oldu. [İşe yarıyor mu?](#işe-yarıyor-mu) bölümüne bak.
+- **Alttan başlar.** Her prompt, yetmesi beklenen en küçük modele ve en düşük efora gider. Büyük modeller gerçekten gereken işlere kalır.
+- **Kontrolü ucuzdur.** Ek çağrı low eforla en ucuz modelde yapılır. Denememizde 80 çağrı API fiyatıyla 0,016 $ tuttu. Bu, prompt başına yaklaşık 0,0002 $ eder.
+- **Ölçümü iyi çıktı.** Seçilen basamaklar, her şeyi high eforlu tek bir güçlü modele göndermenin yaklaşık yarısına mal oldu. [İşe yarıyor mu?](#işe-yarıyor-mu) bölümüne bak.
 
-Ne kadar tasarruf edeceğin promptlarına ve bugün kullandığın modele bağlıdır. Zaten her şeyi Haiku ile yapıyorsan claudestair daha az değil, daha çok kota kullanır.
+Ne kadar tasarruf edeceğin promptlarına ve bugün kullandığın modele bağlıdır. Zaten her şeyi en küçük modelle yapıyorsan claudestair daha az değil, daha çok kota kullanır.
 
 ## Kurulum
 
@@ -56,18 +55,28 @@ claude plugin uninstall claudestair@claudestair
 ## Nasıl çalışır
 
 1. Promptu gönderirsin.
-2. Claude Haiku onu oturumun son dört mesajıyla birlikte okur. Denememizde bu yaklaşık bir saniye sürdü.
-3. Haiku bir model ve bir efor seviyesi seçer. İki komşu basamak arasında kararsız kalırsa üsttekini alır.
-4. Prompt orada çalışır. Tek bir satır seçimi ve kısa gerekçesini senin dilinde gösterir.
+2. En ucuz model onu oturumun son dört mesajıyla birlikte okur. Denememizde bu yaklaşık bir saniye sürdü.
+3. İşin ne kadar zor olduğuna karar verir ve bir efor seviyesi seçer. İki komşu basamak arasında kararsız kalırsa üsttekini alır.
+4. Prompt o zorluğa uyan modelde çalışır. Tek bir satır seçimi ve kısa gerekçesini senin dilinde gösterir.
 
-| Model | Hangi işler |
+| İşin zorluğu | Nereye gider |
 |---|---|
-| Haiku | Sohbet, kısa sorular, çeviri, ad değiştirme, küçük düzeltmeler, iyi tarif edilmiş tek bir fonksiyon |
-| Sonnet | Sıradan özellikler, nedeni belli hatalar, testler, kod açıklama, gündelik yazılar |
-| Opus | Nedeni belirsiz hatalar, çok dosyalı değişiklikler, mimari, güvenlik, veri geçişi, eşzamanlılık |
-| Fable | Yalnızca en zor işler. Varsayılan olarak kapalıdır, [Seçenekler](#seçenekler) bölümüne bak |
+| Sohbet, kısa sorular, çeviri, ad değiştirme, küçük düzeltmeler, iyi tarif edilmiş tek bir fonksiyon | En küçük model |
+| Sıradan özellikler, nedeni belli hatalar, testler, kod açıklama, gündelik yazılar | Orta bir model |
+| Nedeni belirsiz hatalar, çok dosyalı değişiklikler, mimari, güvenlik, veri geçişi, eşzamanlılık | Güçlü bir model |
+| Yalnızca en zor işler | Kullanabildiğin en güçlü model |
 
 Efor seviyesi `low`, `medium`, `high`, `xhigh` ya da `max` olabilir.
+
+## Yeni modeller için güncelleme gerekmez
+
+Bu eklentinin içinde hiçbir model adı yazmaz. Adları kendisi öğrenir:
+
+- Günde bir kez güncel Claude modellerinin ve fiyatlarının listesini okur.
+- Bir şey değiştiyse her model türüne tek kelimelik bir soru sorar. Hesabının neleri kullanabildiği böyle anlaşılır.
+- Modelleri fiyata göre sıralar. Dört zorluk seviyesini bu sıraya dağıtır.
+
+Böylece yeni bir model kendi yerini bulur, kaldırılan model listeden düşer. Listeler okunamazsa claudestair son öğrendikleriyle devam eder.
 
 ## Modeli adıyla iste
 
@@ -75,12 +84,12 @@ Adını yazman yeter. Yazmadığın kısmı claudestair tamamlar.
 
 | Yazdığın | Çalışan |
 |---|---|
-| `fable'a sor: ...` | En yeni Fable, eforu prompta göre seçilir |
-| `fable 5.2'ye sor: ...` | Fable 5.2, eforu prompta göre seçilir |
-| `fable max ile yap: ...` | En yeni Fable, `max` eforla |
-| `fable 5.2 max ile yap: ...` | Tam olarak bu |
+| `<model>'e sor: ...` | O modelin en yeni sürümü, eforu prompta göre seçilir |
+| `<model> <sürüm>'e sor: ...` | O sürüm, eforu prompta göre seçilir |
+| `<model> max ile yap: ...` | En yeni sürüm, `max` eforla |
+| `<model> <sürüm> max ile yap: ...` | Tam olarak bu |
 
-İstek yalnızca o prompt için geçerlidir. Belirlediğin en yüksek modeli aşabilir. `opus kullanma` yazmak Opus istemek sayılmaz. `bir haiku yaz` da şiir isteği olarak kalır.
+İstek yalnızca o prompt için geçerlidir. Belirlediğin en yüksek modeli aşabilir. `<model> kullanma` yazmak o modeli istemek sayılmaz. Adın yalnızca konu olarak geçmesi de istek sayılmaz.
 
 ## Komutlar
 
@@ -98,26 +107,17 @@ Promptuna şu cümlelerden biriyle başla. İngilizcesi de Türkçesi de çalı�
 | İngilizce | Türkçe | Etkisi |
 |---|---|---|
 | `turn off claudestair in this chat` | `bu sohbette claudestair'i kapat` | Bu sohbette yönlendirme yapılmaz |
-| `always use opus in this chat` | `bu sohbette her zaman opus kullan` | Her prompt Opus'a gider, yalnızca efor seçilir |
-| `use sonnet as the lowest model` | `en düşük model olarak sonnet seç` | Haiku hiç seçilmez |
-| `set the highest model to fable` | `en yüksek model olarak fable seç` | En zor promptlarda Fable seçilebilir |
+| `always use <model> in this chat` | `bu sohbette her zaman <model> kullan` | Her prompt o modele gider, yalnızca efor seçilir |
+| `use <model> as the lowest model` | `en düşük model olarak <model> seç` | Daha küçük modeller hiç seçilmez |
+| `set the highest model to <model>` | `en yüksek model olarak <model> seç` | Daha güçlü modeller hiç seçilmez |
 
-"Bu sohbette" demezsen ayar **tüm sohbetlerde** geçerli olur. `Ayar: bu sohbette her zaman opus` gibi bir satır ayarı doğrular. İçinde başka iş geçen bir cümle sıradan prompt sayılır. `testlerde her zaman sonnet kullan` buna örnektir.
-
-## Seçenekler
-
-Bunları eklentinin ayarlarından değiştir:
-
-| Seçenek | Varsayılan | Anlamı |
-|---|---|---|
-| `classifier` | `haiku` | Promptu okuyup basamağı seçen model |
-| `top_model` | `opus` | claudestair'in seçebileceği en yüksek model: `haiku`, `sonnet`, `opus` ya da `fable` |
+"Bu sohbette" demezsen ayar **tüm sohbetlerde** geçerli olur. `Ayar: bu sohbette her zaman <model>` gibi bir satır ayarı doğrular. İçinde başka iş geçen bir cümle sıradan prompt sayılır. `testlerde her zaman <model> kullan` buna örnektir.
 
 ## Gizlilik: ne çalıştırır, ne gönderir
 
 - **Prompt başına bir ek model çağrısı.** İçinde promptun ve oturumun son dört mesajı bulunur. Uzun metinler kısaltılır. Modeli ve eforu birlikte yazarsan bu çağrı yapılmaz.
-- **Nereye gider.** Claude Code üzerinden, kendi hesabınla Anthropic'e gider. Kullanımından düşer. Eklenti başka hiçbir servise bağlanmaz.
-- **Ne saklar.** Ayarlarını ve yazdığın dilin adını, senin bilgisayarında.
+- **Nereye gider.** Claude Code üzerinden, kendi hesabınla Anthropic'e gider. Kullanımından düşer. Eklenti ayrıca Anthropic'ten iki liste okur: modeller ve fiyatları. Bu isteklerde sen ve işin hakkında hiçbir bilgi yoktur.
+- **Ne saklar.** Ayarlarını, model listesini ve yazdığın dilin adını, senin bilgisayarında.
 - **İstekte neyi değiştirir.** Yalnızca ana sohbetin modelini ve efor seviyesini. Claude'un cevabına dokunmaz. Araç çağrısı eklemez, değiştirmez, silmez.
 - **Ne ekler.** Bir modeli adıyla istediğinde, ayar değiştirdiğinde ya da hangi modelin cevapladığını sorduğunda Claude'a kısa bir not ekler.
 
@@ -126,7 +126,8 @@ Bunları eklentinin ayarlarından değiştir:
 - **Artık model menüsü karar vermez.** Yönlendirme açıkken menü yalnızca slash komutları ve alt ajanlar için geçerlidir. Onlar yönlendirilmez.
 - **Sınıflandırıcı hata verirse** ya da 8 saniyeyi aşarsa prompt oturumun kendi modeline gider.
 - **Sürüm değişebilir.** Sürüm yazmazsan prompt, Claude Code'unun desteklediği en yeni sürüme gider. Satırda yazandan başka bir sürüm cevaplarsa ikinci bir satır çıkar: `Cevaplayan: ...`.
-- **Model değiştirmenin bir bedeli var.** Her modelin prompt önbelleği ayrıdır. Uzun bir sohbette sık değişim tasarrufun bir kısmını götürebilir. `bu sohbette her zaman sonnet kullan` bunu önler.
+- **İlk prompt daha uzun sürer.** Kurulumdan hemen sonra claudestair modelleri öğrenir. Bu birkaç saniye alır.
+- **Model değiştirmenin bir bedeli var.** Her modelin prompt önbelleği ayrıdır. Uzun bir sohbette sık değişim tasarrufun bir kısmını götürebilir. `bu sohbette her zaman <model> kullan` bunu önler.
 
 ## İşe yarıyor mu?
 
@@ -135,13 +136,13 @@ Kendi kendini denetleyen 10 kod göreviyle küçük bir deneme yaptık. Her gör
 | Görevler nereye gitti | Çözülen | Maliyet |
 |---|---|---|
 | claudestair'in seçtiği basamağa | 20'de 20 | 0,48 $ |
-| Hepsi Opus'a, high eforla | 20'de 20 | 1,01 $ |
+| Hepsi tek bir güçlü modele, high eforla | 20'de 20 | 1,01 $ |
 
 Bu sonucu dikkatli oku:
 
 - Sınıflandırıcı çağrılarının maliyeti dahil değil. 80 çağrı 0,016 $ tuttu.
-- claudestair'in daha büyük bir basamak seçtiği 8 görevin hepsini low eforlu Haiku da çözdü. Yani claudestair orada fazla temkinliydi.
-- Sonra tarifini değiştirdik. İyi tarif edilmiş tek fonksiyonlar artık Haiku'ya gitmeliydi. Bu yalnızca kısmen işe yaradı. Yeni bir Haiku basamağında iki denemeden biri başarısız oldu.
+- claudestair'in daha büyük bir basamak seçtiği 8 görevin hepsini low eforlu en küçük model de çözdü. Yani claudestair orada fazla temkinliydi.
+- Sonra tarifini değiştirdik. İyi tarif edilmiş tek fonksiyonlar artık en küçük modele gitmeliydi. Bu yalnızca kısmen işe yaradı. Böyle bir basamakta iki denemeden biri başarısız oldu.
 - Bütün görevler, tarifi net olan tek fonksiyonlardı. Deneme büyük projeler hakkında bir şey söylemez.
 
 ## Geliştirme
@@ -156,13 +157,14 @@ claude plugin test
 | Dosya | İçerik |
 |---|---|
 | `hooks/register.js` | Claude Code'a bağlanır ve her isteği yönlendirir |
-| `hooks/classify.js` | Sınıflandırıcının tarifi ve prompttaki model adlarının bulunması |
+| `hooks/catalog.js` | Hangi modellerin olduğunu öğrenir ve sıralar |
+| `hooks/classify.js` | Sınıflandırıcının tarifi |
+| `hooks/names.js` | Prompttaki model adlarını bulur |
 | `hooks/settings.js` | Düz cümleyle yazılan ayarlar |
 | `hooks/texts.js` | İngilizce ve Türkçe sabit yazılar |
-| `eval/` | Ölçümler, `node eval/run.mjs` ile çalışır |
 | `tests/` | Testler |
 
-Hangi işin hangi modele gittiğini değiştirmek için `hooks/classify.js` içindeki `MODEL_GUIDE` bölümünü düzenle.
+Hangi işin nereye gittiğini değiştirmek için `hooks/classify.js` içindeki `LEVELS` bölümünü düzenle.
 
 ## Lisans
 
