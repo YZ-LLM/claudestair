@@ -78,6 +78,8 @@ function ruleIn(choice, wanted, { global, active }) {
   const rule = choice?.rule
   // "use X" asks one model for this prompt. The classifier must not turn that into a lasting rule.
   if (!rule || (wanted && rule.names.length === 1)) return null
+  // Coding work can sound like a rule: "the api must never return X, fix the config".
+  if (choice.code && rule.scope !== 'prompt') return null
   const change = changeFor(rule, catalog.lines, rule.scope === 'all' ? { ...defaults, ...global } : active)
   if (!change || (rule.scope === 'prompt' && !change.excluded)) return null
   return { scope: rule.scope === 'all' ? 'global' : rule.scope, change }

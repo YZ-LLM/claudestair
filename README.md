@@ -129,7 +129,7 @@ Start your prompt with a sentence like these:
 
 A setting applies to **all chats** unless you say "in this chat". A line such as `Setting: always <model> in this chat` confirms it. A sentence that contains other work, such as `always use <model> in tests`, is treated as a normal prompt. 
 
-You do not have to use these exact words. The classifier understands other wordings and other languages too. It can misread one, so check the `Setting:` line. A model you ruled out still answers when you ask it by name. If you rule out the cheapest model, it still does the short check of each prompt, but it does not answer you.
+You do not have to use these exact words. The classifier understands other wordings and other languages too. Write such a rule as a message of its own, without coding work in it. It can misread one, so check the `Setting:` line. A model you ruled out still answers when you ask it by name. If you rule out the cheapest model, it still does the short check of each prompt, but it does not answer you.
 
 ## Privacy: what it runs and sends
 

@@ -380,3 +380,10 @@ test('coding work stays with the model of the menu until it is turned on', async
   expect(g.lines[0]).toBe('Coding work, your own model from the menu does it')
   expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }, { model: 'rock', effort: 'low' }, { model: 'pebble', effort: 'low' }])
 })
+
+test('coding work that sounds like a rule changes no setting', async ($, on) => {
+  const g = setup(on, () => reply('stone', 'low', { code: true, rule: { ...RULE, kind: 'not', names: ['pebble'] } }))
+  await send($, 'the api must never return pebble as default model, fix the config')
+  await step($)
+  expect(g.lines).toEqual(['Coding work, your own model from the menu does it'])
+})

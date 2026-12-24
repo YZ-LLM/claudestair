@@ -96,7 +96,7 @@ async function rules(model, repeats = 2) {
     if (!mayHaveRule(prompt, CATALOG)) return { prompt, expected: [scope, expected], got: [null, null], by: 'pattern', usd: 0 }
     const named = findNames(prompt, CATALOG).models.map(x => x.model)
     const r = await classify(model, prompt, [], { named, lines: linesOf(CATALOG) })
-    const change = r.choice?.rule ? changeFor(r.choice.rule, CATALOG.lines, {}) : null
+    const change = r.choice?.rule && !(r.choice.code && r.choice.rule.scope !== 'prompt') ? changeFor(r.choice.rule, CATALOG.lines, {}) : null
     return { prompt, expected: [scope, expected], got: change ? [r.choice.rule.scope, change] : [null, null], by: 'classifier', rule: r.choice?.rule, error: r.error ?? (r.choice ? null : r.text), usd: r.usd }
   })), 6)
   // Only the fields that the example names are compared.

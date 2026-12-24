@@ -129,7 +129,7 @@ Promptuna şu cümlelerden biriyle başla. İngilizcesi de Türkçesi de çalı�
 
 "Bu sohbette" demezsen ayar **tüm sohbetlerde** geçerli olur. `Ayar: bu sohbette her zaman <model>` gibi bir satır ayarı doğrular. İçinde başka iş geçen bir cümle sıradan prompt sayılır. `testlerde her zaman <model> kullan` buna örnektir.
 
-Tam bu kelimeleri yazman gerekmez. Sınıflandırıcı başka söyleyişleri ve başka dilleri de anlar. Yanlış anlayabilir, bu yüzden `Ayar:` satırına bak. Yasakladığın bir modeli adıyla istersen yine o cevaplar. En ucuz modeli yasaklarsan her promptun kısa kontrolünü yine o yapar. Sana cevap vermez.
+Tam bu kelimeleri yazman gerekmez. Sınıflandırıcı başka söyleyişleri ve başka dilleri de anlar. Böyle bir kuralı ayrı bir mesaj olarak yaz, içinde kod işi olmasın. Yanlış anlayabilir, bu yüzden `Ayar:` satırına bak. Yasakladığın bir modeli adıyla istersen yine o cevaplar. En ucuz modeli yasaklarsan her promptun kısa kontrolünü yine o yapar. Sana cevap vermez.
 
 ## Gizlilik: ne çalıştırır, ne gönderir
 
