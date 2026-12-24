@@ -15,7 +15,7 @@ const ok = text => ({ value: { status: 200, ok: true, headers: {}, text } })
 const down = { value: { status: 503, ok: false, headers: {}, text: '' } }
 
 function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true, hasPrices = true, answers = VERSION } = {}) {
-  const seen = { requests: [], probes: [], steps: [], notes: [], lines: [], models, answers, clock: mock.clock(on, { now: 1e12 }) }
+  const seen = { requests: [], probes: [], steps: [], notes: [], lines: [], models, answers, versions: { ...VERSION }, clock: mock.clock(on, { now: 1e12 }) }
   let usd = 0
   mock.store(on, {})
   on('session.authorize', () => ({ value: { handle: 'h', kind: 'bearer' } }))
@@ -37,7 +37,7 @@ function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true,
       return { value: answer(e) }
     }
     seen.probes.push(e.model)
-    const id = e.model.startsWith('claude-') ? e.model : VERSION[e.model] && `claude-${e.model}-${VERSION[e.model]}`
+    const id = e.model.startsWith('claude-') ? e.model : seen.versions[e.model] && `claude-${e.model}-${seen.versions[e.model]}`
     const line = id?.split('-')[1]
     if (!id || blocked.includes(line)) return { value: { isAnswered: false, reason: 'api-error', status: 404, error: 'invalid_request', usage: { ...usage, input_tokens: 0, output_tokens: 0 } } }
     usd += (PRICES[line] ?? 80) / 1e6
@@ -300,4 +300,58 @@ test('"write a <name>" asks for a thing, not for a model', async ($, on) => {
   await send($, 'write a pebble about the sea')
   await send($, 'replace claude-rock-5-5 with claude-rock-5-6 in config.ts')
   expect(g.requests.map(r => 'requested' in r.schema.properties)).toEqual([false, false])
+})
+
+const RULE = { names: [], newer: false, scope: 'all' }
+const withRule = (rule, level) => reply(level, 'low', { rule: { ...RULE, ...rule } })
+
+test('only these models: easy work goes to the smaller one, and a line that appears later may join', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('sadece') ? withRule({ kind: 'only', names: ['rock', 'mountain'] }, 'pebble') : e.prompt.includes('hard') ? choice('mountain', 'high') : choice('pebble', 'low')))
+  await send($, 'sadece rock ve mountain kullan')
+  await step($)
+  await send($, 'easy work')
+  await step($)
+  g.models = ['summit-6', ...MODELS]
+  await nextDay($, g)
+  await send($, 'hard work')
+  await step($)
+  expect(g.lines[0]).toBe('Setting: not used: pebble, stone in all chats')
+  expect(g.steps).toEqual([{ model: 'rock', effort: 'low' }, { model: 'rock', effort: 'low' }, { model: 'claude-summit-6', effort: 'high' }])
+})
+
+test('not this model, but a newer version of it is welcome', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('gelmesin') ? withRule({ kind: 'not', names: ['mountain'], newer: true }, 'pebble') : choice('mountain', 'high')))
+  await send($, 'mountain gelmesin ama daha yenisi çıkarsa gelsin')
+  await send($, 'hard work')
+  await step($)
+  g.models = ['mountain-6', ...MODELS]
+  g.versions.mountain = '6'
+  await nextDay($, g)
+  await send($, 'hard work')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'rock', effort: 'high' }, { model: 'mountain', effort: 'high' }])
+})
+
+test('a rule for one prompt is not kept', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('without') ? withRule({ kind: 'not', names: ['pebble'], scope: 'prompt' }, 'pebble') : choice('pebble', 'low')))
+  await send($, 'fix the typo without pebble')
+  await step($)
+  await send($, 'fix the other typo')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }, { model: 'pebble', effort: 'low' }])
+})
+
+test('a ruled out model still answers when it is asked by name', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('never') ? withRule({ kind: 'not', names: ['rock'] }, 'pebble') : choice('pebble', 'low')))
+  await send($, 'never use rock')
+  await send($, 'ask rock: is this ok')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'rock', effort: 'low' }])
+})
+
+test('a request to one model does not become a lasting rule', async ($, on) => {
+  const g = setup(on, () => withRule({ kind: 'always', names: ['rock'] }, 'pebble'))
+  await send($, 'ask rock: is this ok')
+  await step($)
+  expect(g.lines).toEqual(['rock 5.6 · low · you asked for this model'])
 })

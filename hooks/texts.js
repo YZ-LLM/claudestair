@@ -14,7 +14,10 @@ const EN = {
   always: x => `always ${x}`,
   lowest: x => `lowest model is ${x}`,
   highest: x => `highest model is ${x}`,
-  status: ({ off, lowest, highest, pinned, last }) => `claudestair is ${off ? 'off' : 'on'}. Lowest: ${lowest ?? 'unknown'}. Highest: ${highest ?? 'unknown'}.${pinned ? ` Pinned model: ${pinned}.` : ''} Last choice: ${last ?? 'none'}`,
+  excluded: x => `not used: ${x}`,
+  untilNewer: x => `${x} (a newer one may come)`,
+  allAllowed: 'all models may be used',
+  status: ({ off, steps, pinned, last }) => `claudestair is ${off ? 'off' : 'on'}. Models: ${steps || 'unknown'}.${pinned ? ` Pinned model: ${pinned}.` : ''} Last choice: ${last ?? 'none'}`,
 }
 
 const TR = {
@@ -32,7 +35,10 @@ const TR = {
   always: x => `her zaman ${x}`,
   lowest: x => `en düşük model ${x}`,
   highest: x => `en yüksek model ${x}`,
-  status: ({ off, lowest, highest, pinned, last }) => `claudestair ${off ? 'kapalı' : 'açık'}. En düşük: ${lowest ?? 'bilinmiyor'}. En yüksek: ${highest ?? 'bilinmiyor'}.${pinned ? ` Sabit model: ${pinned}.` : ''} Son seçim: ${last ?? 'yok'}`,
+  excluded: x => `kullanılmayanlar: ${x}`,
+  untilNewer: x => `${x} (daha yenisi gelebilir)`,
+  allAllowed: 'tüm modeller kullanılabilir',
+  status: ({ off, steps, pinned, last }) => `claudestair ${off ? 'kapalı' : 'açık'}. Modeller: ${steps || 'bilinmiyor'}.${pinned ? ` Sabit model: ${pinned}.` : ''} Son seçim: ${last ?? 'yok'}`,
 }
 
 export const textsFor = language => (/^(?:turkish|türkçe)$/i.test(language ?? '') ? TR : EN)

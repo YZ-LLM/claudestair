@@ -1,8 +1,9 @@
 import { apply, describe, extractSettings } from './settings.js'
 import { textsFor } from './texts.js'
 import { isStale, learnModels, nameOf } from './catalog.js'
-import { instructions, parse, request, rungFor, schema } from './classify.js'
-import { findNames } from './names.js'
+import { LEVEL_COUNT, instructions, parse, request, schema } from './classify.js'
+import { findNames, linesOf, mayHaveRule } from './names.js'
+import { changeFor, rungFor, stairFor } from './stair.js'
 
 const TIMEOUT_MS = 8000
 const ASKS_IDENTITY = /modelsin|(?:hangi|ne|kaç|which|what)\s+(?:\p{L}+\s+)?(?:model|sürüm|version)|(?:sen kimsin|who are you)/iu
@@ -45,7 +46,7 @@ async function classify($, e, text, options) {
     model: catalog.rungs[0].model,
     system: instructions(options),
     prompt: request(text, messages, lastChoice, e.attachments?.length ?? 0),
-    schema: schema(options.named),
+    schema: schema(options.named, options.lines),
     effort: 'low',
     maxTokens: 300,
     timeoutMs: TIMEOUT_MS,
@@ -56,23 +57,39 @@ async function classify($, e, text, options) {
 // A pinned model may have been retired since. Then the prompt is routed as usual.
 const isUsable = pinned => Boolean(pinned) && [...catalog.lines.map(x => x.model), ...catalog.models.map(m => m.id)].includes(pinned.model)
 
+// The rule about models that a prompt contains. scope "prompt": it holds for this prompt alone.
+function ruleIn(choice, wanted, { global, active }) {
+  const rule = choice?.rule
+  // "use X" asks one model for this prompt. The classifier must not turn that into a lasting rule.
+  if (!rule || (wanted && rule.names.length === 1)) return null
+  const change = changeFor(rule, catalog.lines, rule.scope === 'all' ? { ...defaults, ...global } : active)
+  if (!change || (rule.scope === 'prompt' && !change.excluded)) return null
+  return { scope: rule.scope === 'all' ? 'global' : rule.scope, change }
+}
+
 // What the user clearly names is final. The classifier judges unclear mentions and fills in what is missing.
-async function choose($, e, text, setting, isTyped, language) {
+async function choose($, e, text, settings, isTyped, language) {
   const names = isTyped ? findNames(text, catalog) : { models: [] }
   const certain = names.models.filter(x => x.certain)
   let wanted = certain.length === 1 ? certain[0] : null
   const unclear = wanted ? [] : certain.length ? certain : names.models
-  const pinned = isUsable(setting.pinned) ? { ...setting.pinned, effort: names.effort ?? setting.pinned.effort } : null
+  const withEffort = pinned => (isUsable(pinned) ? { ...pinned, effort: names.effort ?? pinned.effort } : null)
+  const lines = isTyped && !wanted?.effort && mayHaveRule(text, catalog) ? linesOf(catalog) : []
   let choice = null
-  if (!(wanted ?? (unclear.length ? null : pinned))?.effort) {
+  if (lines.length || !(wanted ?? (unclear.length ? null : withEffort(settings.active.pinned)))?.effort) {
     try {
-      choice = await classify($, e, text, { named: unclear.map(x => x.model), language, isTyped })
+      choice = await classify($, e, text, { named: unclear.map(x => x.model), lines, language, isTyped })
     } catch {
       // The classifier could not be reached. The prompt must go through anyway.
     }
   }
   const spoken = isTyped && choice?.language ? choice.language : language
-  wanted ??= unclear.find(x => x.model === choice?.requested) ?? null
+  const rule = ruleIn(choice, wanted, settings)
+  // The names belong to the rule then, not to a request.
+  if (rule) wanted = null
+  else wanted ??= unclear.find(x => x.model === choice?.requested) ?? null
+  const setting = rule ? apply(settings.active, rule.change, settings.active, catalog.lines) : settings.active
+  const pinned = withEffort(setting.pinned)
   const fixed = wanted ?? pinned
   const texts = textsFor(spoken)
   let result = null
@@ -84,10 +101,10 @@ async function choose($, e, text, setting, isTyped, language) {
       isNamed: Boolean(wanted),
     }
   } else if (choice) {
-    result = { model: rungFor(choice.level, catalog.rungs, setting).model, effort: names.effort ?? choice.effort, reason: choice.reason }
+    result = { model: rungFor(choice.level, LEVEL_COUNT, catalog.lines, setting).model, effort: names.effort ?? choice.effort, reason: choice.reason }
   }
   if (result) result.level = choice?.level
-  return { choice: result, language: spoken }
+  return { choice: result, language: spoken, rule: rule?.scope === 'prompt' ? null : rule }
 }
 
 function line({ model, effort, reason }, texts) {
@@ -95,7 +112,7 @@ function line({ model, effort, reason }, texts) {
   return { name, row: `${name} · ${effort ?? texts.sessionEffort} · ${reason}` }
 }
 
-const defaults = { off: false, pinned: null, lowest: undefined, highest: undefined }
+const defaults = { off: false, pinned: null, lowest: null, highest: null, excluded: [] }
 
 // Settings of this chat override the global ones.
 async function readSettings($) {
@@ -108,10 +125,10 @@ async function readSettings($) {
 async function writeSettings($, { scope, change }) {
   const { id, global, chat, active } = await readSettings($)
   if (scope === 'chat') {
-    await $.store.set('chat:' + id, apply(chat, change, active, catalog?.rungs ?? []))
+    await $.store.set('chat:' + id, apply(chat, change, active, catalog?.lines ?? []))
     return
   }
-  await $.store.set('global', apply(global, change, { ...defaults, ...global }, catalog?.rungs ?? []))
+  await $.store.set('global', apply(global, change, { ...defaults, ...global }, catalog?.lines ?? []))
   // The latest instruction wins, so the same setting of this chat is cleared.
   const rest = Object.fromEntries(Object.entries(chat).filter(([k]) => !(k in change)))
   await $.store.set('chat:' + id, rest)
@@ -142,7 +159,7 @@ export function register(on) {
     const texts = textsFor(await $.store.get('language'))
     const last = lastChoice && catalog ? line(lastChoice, texts).row : null
     return {
-      text: texts.status({ off: active.off, lowest: active.lowest ?? catalog?.rungs[0].line, highest: active.highest ?? catalog?.rungs.at(-1).line, pinned: active.pinned?.model, last }),
+      text: texts.status({ off: active.off, steps: catalog && stairFor(catalog.lines, active).map(x => x.name).join(', '), pinned: active.pinned?.model, last }),
       isTextDisplayOnly: true,
     }
   })
@@ -172,12 +189,12 @@ export function register(on) {
         : 'Confirm it in one short sentence in the language of the user. Do not use tools.'
       event = { ...e, context: [...(e.context ?? []), `The claudestair plugin already applied this model routing setting: ${summary}. ${note}`] }
       if (!rest) {
-        pending.set(e.text, catalog ? { model: catalog.rungs[0].model, effort: 'low', reason: texts.confirmed } : null)
+        pending.set(e.text, catalog ? { model: stairFor(catalog.lines, (await readSettings($)).active)[0].model, effort: 'low', reason: texts.confirmed } : null)
         return next(event)
       }
     }
-    const { active } = await readSettings($)
-    if (active.off) {
+    const current = await readSettings($)
+    if (current.active.off) {
       pending.set(e.text, null)
       return next(event)
     }
@@ -186,10 +203,17 @@ export function register(on) {
       $.ui.log(textsFor(language).failed)
       return next(event)
     }
-    const chosen = await choose($, e, rest, active, isTyped, language)
+    const chosen = await choose($, e, rest, current, isTyped, language)
     const { choice } = chosen
     if (chosen.language && chosen.language !== known) await $.store.set('language', chosen.language)
     const texts = textsFor(chosen.language)
+    if (chosen.rule) {
+      await writeSettings($, chosen.rule)
+      const summary = describe(chosen.rule, texts)
+      $.ui.log(`${texts.setting}: ${summary}`)
+      const note = `The claudestair plugin already applied this model routing setting: ${summary}. If the message asks for nothing else, confirm it in one short sentence in the language of the user, without tools.`
+      event = { ...event, context: [...(event.context ?? []), note] }
+    }
     pending.set(e.text, choice)
     if (choice) {
       const { name, row } = line(choice, texts)

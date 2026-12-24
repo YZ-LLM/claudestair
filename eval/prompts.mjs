@@ -74,9 +74,41 @@ export const NAMES = [
   ['modelId "claude-rock-5-5" 404 dönüyor, neden', null],
 ]
 
+const not = (...lines) => ({ excluded: lines.map(x => (x.includes(' ') ? { line: x.split(' ')[0], upTo: x } : { line: x })) })
+
+// [prompt, scope of the rule or null when there is none, what it changes]
+export const RULES = [
+  ['bana sadece pebble dan farklı modeller gelsin.', 'all', not('pebble')],
+  ['bana mountain gelmesin ama mountain dan yeni bi model çıkarsa o gelsin.', 'all', not('mountain 5.2')],
+  ['sadece rock ve mountain kullan', 'all', not('pebble', 'stone')],
+  ['only use rock and mountain', 'all', not('pebble', 'stone')],
+  ['never use pebble', 'all', not('pebble')],
+  ['pebble kullanma artık', 'all', not('pebble')],
+  ['bu sohbette stone gelmesin', 'chat', not('stone')],
+  ['I do not want answers from pebble or stone in this chat', 'chat', not('pebble', 'stone')],
+  ['nutze ab jetzt nur rock und mountain', 'all', not('pebble', 'stone')],
+  ['no more mountain please, unless a newer version comes out', 'all', not('mountain 5.2')],
+  ['bana hep rock cevap versin', 'all', { pinned: { model: 'rock' } }],
+  ['pebble tekrar gelebilir', 'all', not()],
+  ['tüm modelleri kullanabilirsin', 'all', not()],
+  ['you may use all models again', 'all', not()],
+  ['stone dan aşağısı gelmesin', 'all', null],
+  ['pebble kullanmadan şu testleri düzelt: login.test.ts', 'prompt', not('pebble')],
+  ['mountain', null],
+  ['ask rock: is this plan ok', null],
+  ['rock ile yap: login testlerini düzelt', null],
+  ['pebble neden bu kadar kısa cevap verdi', null],
+  ['which model is better for tests, rock or stone', null],
+  ['remove mountain from the model dropdown in settings.tsx', null],
+  ['only show rock and stone in the pricing table', null],
+  ['User modeline yaş alanı ekle', null],
+  ['the api must never return pebble as default model, fix the config', null],
+  ['neden hep pebble geliyor', null],
+]
+
 const VERSIONS = ['pebble 5.5', 'stone 5.6', 'rock 5.6', 'rock 5.5', 'mountain 5.2']
 // Invented models, so that no real name has to be kept up to date here.
-export const NAMES_CATALOG = {
+export const CATALOG = {
   models: VERSIONS.map(name => ({ id: `claude-${name.replace(/[ .]/g, '-')}`, line: name.split(' ')[0], name })),
-  lines: ['pebble', 'stone', 'rock', 'mountain'].map(line => ({ line, model: line })),
+  lines: ['pebble', 'stone', 'rock', 'mountain'].map((line, i) => ({ line, model: line, name: VERSIONS.find(v => v.startsWith(line)), price: i + 1 })),
 }

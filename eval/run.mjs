@@ -1,6 +1,7 @@
 // Usage:
 //   node eval/run.mjs routing <cheapest model> [repeats]     are the chosen steps sensible?
 //   node eval/run.mjs names <cheapest model> [repeats]       are named models recognized?
+//   node eval/run.mjs rules <cheapest model> [repeats]       are rules such as "only use X and Y" understood?
 //   node eval/run.mjs projects <model,model,...> [task ...]  real bugs in a large project; models cheapest first
 // Runs `claude -p --safe-mode`, so installed plugins do not take part. It uses your own Claude usage.
 // `projects` also needs git and Python 3.12 or later.
@@ -9,10 +10,12 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { instructions, parse, request, rungFor } from '../hooks/classify.js'
-import { EFFORTS, findNames } from '../hooks/names.js'
+import { LEVEL_COUNT, instructions, parse, request } from '../hooks/classify.js'
+import { EFFORTS, findNames, linesOf, mayHaveRule } from '../hooks/names.js'
+import { extractSettings } from '../hooks/settings.js'
+import { changeFor, rungFor } from '../hooks/stair.js'
 import { REPO, TASKS } from './projects.mjs'
-import { NAMES, NAMES_CATALOG, ROUTING } from './prompts.mjs'
+import { CATALOG, NAMES, ROUTING, RULES } from './prompts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const tempDir = name => realpathSync(mkdtempSync(join(tmpdir(), `claudestair-${name}-`)))
@@ -71,17 +74,34 @@ async function routing(model, repeats = 2) {
 
 async function names(model, repeats = 2) {
   const rows = await pool(NAMES.flatMap(([prompt, expected]) => Array.from({ length: repeats }, () => async () => {
-    const { models } = findNames(prompt, NAMES_CATALOG)
+    const { models } = findNames(prompt, CATALOG)
     const certain = models.filter(x => x.certain)
     if (certain.length === 1) return { prompt, expected, got: certain[0].model, by: 'rule', usd: 0 }
     const candidates = (certain.length ? certain : models).map(x => x.model)
     if (!candidates.length) return { prompt, expected, got: null, by: 'rule', usd: 0 }
-    const r = await classify(model, prompt, [], { named: candidates })
+    const r = await classify(model, prompt, [], { named: candidates, lines: linesOf(CATALOG) })
     return { prompt, expected, got: candidates.includes(r.choice?.requested) ? r.choice.requested : null, by: 'classifier', error: r.error, usd: r.usd }
   })), 6)
   save('names', rows)
   console.log({ calls: rows.length, right: rows.filter(x => x.got === x.expected).length, usd: sum(rows) })
   for (const x of rows) if (x.got !== x.expected || x.error) console.log(`${x.prompt} | expected ${x.expected} | got ${x.got} (${x.by}) ${x.error ?? ''}`)
+}
+
+async function rules(model, repeats = 2) {
+  const rows = await pool(RULES.flatMap(([prompt, scope, expected]) => Array.from({ length: repeats }, () => async () => {
+    const [setting] = extractSettings(prompt, CATALOG).settings
+    if (setting) return { prompt, expected: [scope, expected], got: [setting.scope === 'chat' ? 'chat' : 'all', setting.change], by: 'pattern', usd: 0 }
+    if (!mayHaveRule(prompt, CATALOG)) return { prompt, expected: [scope, expected], got: [null, null], by: 'pattern', usd: 0 }
+    const named = findNames(prompt, CATALOG).models.map(x => x.model)
+    const r = await classify(model, prompt, [], { named, lines: linesOf(CATALOG) })
+    const change = r.choice?.rule ? changeFor(r.choice.rule, CATALOG.lines, {}) : null
+    return { prompt, expected: [scope, expected], got: change ? [r.choice.rule.scope, change] : [null, null], by: 'classifier', rule: r.choice?.rule, error: r.error ?? (r.choice ? null : r.text), usd: r.usd }
+  })), 6)
+  // Only the fields that the example names are compared.
+  const isRight = ({ expected: [scope, change], got }) => scope === got[0] && (!change || Object.entries(change).every(([k, v]) => JSON.stringify(got[1][k]) === JSON.stringify(v)))
+  save('rules', rows)
+  console.log({ calls: rows.length, right: rows.filter(isRight).length, usd: sum(rows) })
+  for (const x of rows) if (!isRight(x) || x.error) console.log(`${x.prompt} | expected ${JSON.stringify(x.expected)} | got ${JSON.stringify(x.got)} (${x.by}) ${JSON.stringify(x.rule) ?? ''} ${x.error ?? ''}`)
 }
 
 // One bare clone and one Python environment serve all tasks.
@@ -120,14 +140,14 @@ export function check({ git, python }, { commit, tests }, dir) {
 }
 
 async function projects(list, ...only) {
-  const rungs = list.split(',').map(model => ({ line: model, model }))
+  const rungs = list.split(',').map((model, i) => ({ line: model, model, name: model, price: i + 1 }))
   const box = process.env.CLAUDESTAIR_BOX ?? tempDir('projects')
   const env = prepare(box)
   const tasks = TASKS.filter(t => !only.length || only.includes(t.name))
   const jobs = []
   for (const [i, { choice, error }] of (await pool(tasks.map(t => () => classify(rungs[0].model, t.prompt)), 4)).entries()) {
     if (!choice) throw new Error(`classifier: ${error}`)
-    const arms = { chosen: { model: rungFor(choice.level, rungs).model, effort: choice.effort }, strong: { model: rungFor(3, rungs).model, effort: 'high' }, smallest: { model: rungs[0].model, effort: 'low' } }
+    const arms = { chosen: { model: rungFor(choice.level, LEVEL_COUNT, rungs).model, effort: choice.effort }, strong: { model: rungFor(3, LEVEL_COUNT, rungs).model, effort: 'high' }, smallest: { model: rungs[0].model, effort: 'low' } }
     const steps = new Map()
     for (const [arm, s] of Object.entries(arms)) {
       const key = `${s.model} ${s.effort}`
@@ -153,7 +173,7 @@ async function projects(list, ...only) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const mode = { routing, names, projects }[process.argv[2]]
-  if (!mode || !process.argv[3]) throw new Error('Usage: node eval/run.mjs routing|names <cheapest model> [repeats] | projects <model,model,...> [task ...]')
+  const mode = { routing, names, rules, projects }[process.argv[2]]
+  if (!mode || !process.argv[3]) throw new Error('Usage: node eval/run.mjs routing|names|rules <cheapest model> [repeats] | projects <model,model,...> [task ...]')
   await mode(process.argv[3], ...process.argv.slice(4).map(x => (/^\d+$/.test(x) ? Number(x) : x)))
 }

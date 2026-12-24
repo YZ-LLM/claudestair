@@ -110,8 +110,15 @@ Start your prompt with a sentence like these:
 | `always use <model> in this chat` | Every prompt goes to that model, only the effort is chosen |
 | `use <model> as the lowest model` | Smaller models are never chosen |
 | `set the highest model to <model>` | Stronger models are never chosen |
+| `only use <model> and <model>` | The other models of today are not chosen. A new kind of model may still join |
+| `never use <model>` | That model is never chosen |
+| `never use <model>, unless a newer one comes out` | Its current version is never chosen, a newer one may be |
+| `<model> may answer again` | Lifts the rule for that model |
+| `you may use all models again` | Lifts all rules |
 
-A setting applies to **all chats** unless you say "in this chat". A line such as `Setting: always <model> in this chat` confirms it. A sentence that contains other work, such as `always use <model> in tests`, is treated as a normal prompt. The same sentences work in Turkish.
+A setting applies to **all chats** unless you say "in this chat". A line such as `Setting: always <model> in this chat` confirms it. A sentence that contains other work, such as `always use <model> in tests`, is treated as a normal prompt. 
+
+You do not have to use these exact words. The classifier understands other wordings and other languages too. It can misread one, so check the `Setting:` line. A model you ruled out still answers when you ask it by name. If you rule out the cheapest model, it still does the short check of each prompt, but it does not answer you.
 
 ## Privacy: what it runs and sends
 
@@ -127,6 +134,7 @@ A setting applies to **all chats** unless you say "in this chat". A line such as
 - **If the classifier fails** or needs more than 8 seconds, the prompt goes to the session's own model.
 - **The version may differ.** Without a version number, a prompt goes to the newest one your Claude Code supports. If another version answers than the line said, a second line says `Answered by: ...`.
 - **The first prompt takes longer.** Right after the install claudestair has to learn the models, which takes some seconds.
+- **Ultracode stays as you set it.** claudestair only picks the model and effort of the main conversation. The agents of a workflow use the model from the menu.
 - **Switching has a cost.** Each model has its own prompt cache. In a long chat, frequent switches can eat up part of the savings. `always use <model> in this chat` avoids that.
 
 ## Does it work?
@@ -163,6 +171,7 @@ claude plugin test
 | `hooks/settings.js` | Settings in plain sentences |
 | `hooks/texts.js` | The fixed phrases in English and Turkish |
 | `eval/` | The measurements, run with `node eval/run.mjs` |
+| `hooks/stair.js` | Picks the step for a difficulty, within your rules |
 | `tests/` | The tests |
 
 To change which work goes where, edit `LEVELS` in `hooks/classify.js`.

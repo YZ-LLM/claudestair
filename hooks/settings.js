@@ -1,4 +1,5 @@
 import { findNames, linesOf } from './names.js'
+import { changeFor } from './stair.js'
 
 // Settings can be written as plain sentences, in English or in Turkish.
 const THIS_CHAT = /(?<!\p{L})(?:(?:in |for |during )?this (?:chat|session|conversation)|bu (?:sohbet|konuşma|oturum|chat)\p{L}*(?: (?:için|boyunca))?|burada)(?!\p{L})/iu
@@ -21,6 +22,8 @@ function isOnlySetting(sentence, lines) {
   return [names, ALWAYS, LOWEST, HIGHEST, COMMAND, KNOWN_WORDS].reduce((s, r) => s.replace(r, ' ').trim(), sentence).replace(/[\s'’:·-]+/g, '') === ''
 }
 
+const ONLY = /(?<!\p{L})(?:only|sadece|yalnızca)(?!\p{L})/iu
+
 function parse(sentence, catalog) {
   const chat = THIS_CHAT.test(sentence)
   const c = sentence.replace(THIS_CHAT, ' ').replace(/(?<!\p{L})lütfen(?!\p{L})/iu, ' ').replace(/\s+/g, ' ').trim()
@@ -36,6 +39,8 @@ function parse(sentence, catalog) {
   const [m] = models
   if (LOWEST.test(c)) return { scope, change: { lowest: m.line } }
   if (HIGHEST.test(c)) return { scope, change: { highest: m.line } }
+  // Models that appear later may join, unlike with "always".
+  if (ONLY.test(c) && m.model === m.line && !m.effort) return { scope, change: changeFor({ kind: 'only', names: [m.line] }, catalog.lines, {}) }
   if (chat || ALWAYS.test(c)) return { scope, change: { pinned: { model: m.model, effort: m.effort }, off: false } }
   return null
 }
@@ -57,9 +62,9 @@ export function extractSettings(prompt, catalog) {
 }
 
 // If a new limit contradicts the old one, the new one wins.
-export function apply(setting, change, active, rungs) {
+export function apply(setting, change, active, lines) {
   const merged = { ...setting, ...change }
-  const rank = line => rungs.findIndex(r => r.line === line)
+  const rank = line => lines.find(x => x.line === line)?.price
   if (change.lowest && active.highest && rank(change.lowest) > rank(active.highest)) merged.highest = change.lowest
   if (change.highest && active.lowest && rank(change.highest) < rank(active.lowest)) merged.lowest = change.highest
   return merged
@@ -69,6 +74,10 @@ export function describe({ scope, change }, texts) {
   const where = scope === 'chat' ? texts.thisChat : texts.allChats
   if (change.off) return where(texts.off)
   if (change.pinned) return where(texts.always(change.pinned.model.replace(/^claude-/, '') + (change.pinned.effort ? ' ' + change.pinned.effort : '')))
+  if (change.excluded) {
+    const names = change.excluded.map(x => x.upTo ? texts.untilNewer(x.upTo) : x.line).join(', ')
+    return where(names ? texts.excluded(names) : texts.allAllowed)
+  }
   if (change.lowest) return where(texts.lowest(change.lowest))
   if (change.highest) return where(texts.highest(change.highest))
   return where(texts.on)

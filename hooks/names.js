@@ -30,6 +30,11 @@ export const linesOf = catalog => [...new Set((catalog?.models ?? []).map(m => m
 const namePattern = lines => new RegExp(
   `(?<![\\p{L}\\p{N}])(${lines.join('|')})(?:[ -]?(\\d{1,2}(?:[.-]\\d{1,2})?)(?![\\d.,]*\\d))?(?:['’]?\\p{L}{1,3}(?![\\p{L}\\p{N}]))?(?:[ ,]+(?:ile +)?(${EFFORT_PATTERN})${END})?`, 'giu')
 
+// Whether the prompt may contain a rule about which models to use. The classifier then looks for one.
+export function mayHaveRule(prompt, catalog) {
+  return prompt.length < 1000 && new RegExp(`(?<![\\p{L}\\p{N}])(?:model|${linesOf(catalog).join('|')})`, 'iu').test(prompt)
+}
+
 function isRequest(before, after) {
   return (NAME_ALONE_BEFORE.test(before) && NAME_ALONE_AFTER.test(after))
     || ASK_BEFORE.test(before)

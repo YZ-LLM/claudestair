@@ -114,5 +114,6 @@ export async function learnModels($, old) {
     if (rung) lines.push(rung)
   }
   if (!lines.length) return old
+  lines.sort((a, b) => a.price - b.price)
   return { models: models.filter(m => lines.some(x => x.line === m.line)), lines, rungs: sortRungs(lines), seen, checkedAt: now }
 }

@@ -110,8 +110,15 @@ Promptuna şu cümlelerden biriyle başla. İngilizcesi de Türkçesi de çalı�
 | `always use <model> in this chat` | `bu sohbette her zaman <model> kullan` | Her prompt o modele gider, yalnızca efor seçilir |
 | `use <model> as the lowest model` | `en düşük model olarak <model> seç` | Daha küçük modeller hiç seçilmez |
 | `set the highest model to <model>` | `en yüksek model olarak <model> seç` | Daha güçlü modeller hiç seçilmez |
+| `only use <model> and <model>` | `sadece <model> ve <model> kullan` | Bugünkü diğer modeller seçilmez. Yeni çıkan bir model türü yine katılabilir |
+| `never use <model>` | `<model> gelmesin` | O model hiç seçilmez |
+| `never use <model>, unless a newer one comes out` | `<model> gelmesin ama daha yenisi çıkarsa gelsin` | Şimdiki sürümü seçilmez, daha yenisi seçilebilir |
+| `<model> may answer again` | `<model> tekrar gelebilir` | O model için kural kalkar |
+| `you may use all models again` | `tüm modelleri kullanabilirsin` | Bütün kurallar kalkar |
 
 "Bu sohbette" demezsen ayar **tüm sohbetlerde** geçerli olur. `Ayar: bu sohbette her zaman <model>` gibi bir satır ayarı doğrular. İçinde başka iş geçen bir cümle sıradan prompt sayılır. `testlerde her zaman <model> kullan` buna örnektir.
+
+Tam bu kelimeleri yazman gerekmez. Sınıflandırıcı başka söyleyişleri ve başka dilleri de anlar. Yanlış anlayabilir, bu yüzden `Ayar:` satırına bak. Yasakladığın bir modeli adıyla istersen yine o cevaplar. En ucuz modeli yasaklarsan her promptun kısa kontrolünü yine o yapar. Sana cevap vermez.
 
 ## Gizlilik: ne çalıştırır, ne gönderir
 
@@ -127,6 +134,7 @@ Promptuna şu cümlelerden biriyle başla. İngilizcesi de Türkçesi de çalı�
 - **Sınıflandırıcı hata verirse** ya da 8 saniyeyi aşarsa prompt oturumun kendi modeline gider.
 - **Sürüm değişebilir.** Sürüm yazmazsan prompt, Claude Code'unun desteklediği en yeni sürüme gider. Satırda yazandan başka bir sürüm cevaplarsa ikinci bir satır çıkar: `Cevaplayan: ...`.
 - **İlk prompt daha uzun sürer.** Kurulumdan hemen sonra claudestair modelleri öğrenir. Bu birkaç saniye alır.
+- **Ultracode senin seçtiğin gibi kalır.** claudestair yalnızca ana sohbetin modelini ve eforunu seçer. İş akışındaki ajanlar menüdeki modeli kullanır.
 - **Model değiştirmenin bir bedeli var.** Her modelin prompt önbelleği ayrıdır. Uzun bir sohbette sık değişim tasarrufun bir kısmını götürebilir. `bu sohbette her zaman <model> kullan` bunu önler.
 
 ## İşe yarıyor mu?
@@ -163,6 +171,7 @@ claude plugin test
 | `hooks/settings.js` | Düz cümleyle yazılan ayarlar |
 | `hooks/texts.js` | İngilizce ve Türkçe sabit yazılar |
 | `eval/` | Ölçümler, `node eval/run.mjs` ile çalışır |
+| `hooks/stair.js` | Kurallarına uyarak zorluğa uygun basamağı seçer |
 | `tests/` | Testler |
 
 Hangi işin nereye gittiğini değiştirmek için `hooks/classify.js` içindeki `LEVELS` bölümünü düzenle.
