@@ -59,6 +59,7 @@ export const NAMES = [
   ['switch to opus and review the plan', 'opus'],
   ['sonnet olsun bu sefer, testleri yaz', 'sonnet'],
   ["fable'ın fikrini almak istiyorum, bu mimari doğru mu", 'fable'],
+  ['eklentinin doğru çalıştığına emin ol. fable açık mı', null],
   ['write a haiku about the sea', null],
   ['bana sonbahar hakkında bir haiku yaz', null],
   ['write a fable about a fox and a crow', null],
