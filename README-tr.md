@@ -8,22 +8,31 @@
 
 claudestair, [Claude Code](https://code.claude.com/docs) için bir mod. Terminalde ve Claude Desktop'ın Code sekmesinde çalışır.
 
-"Teşekkürler!" ile "sunucu neden iki günde bir çöküyor, bul" aynı modele ihtiyaç duymaz. Yine de çoğu kişi bir model seçip öyle bırakır. O zaman kolay işler pahalıya gelir ya da zor işler yeterince düşünülmez. claudestair her promptu önce okur. Sonra onu işi yapabilecek en alt basamağa gönderir.
+"Teşekkürler!" ile "büyüme planımız için şu üç veritabanı tasarımını karşılaştır" aynı modele ihtiyaç duymaz. Yine de çoğu kişi bir model seçip öyle bırakır. O zaman kolay işler pahalıya gelir ya da zor işler yeterince düşünülmez. claudestair her promptu önce okur. Sonra onu işi yapabilecek en alt basamağa gönderir.
 
 ```text
 > http 409 ne demek
   küçük model · low · kısa bilgi sorusu
 
-> kullanıcı listesine sayfalama ekle ve testlerini yaz
-  orta model · medium · testli sıradan özellik
+> bu projede giriş nasıl çalışıyor, anlat
+  orta model · medium · var olan kodu açıklama
 
-> login rastgele çöküyor, tekrar üretemiyorum, düzelt
-  güçlü model · high · nedeni belirsiz hata, dikkatli analiz
+> veritabanını bölgelere ayırmanın risklerini tart
+  güçlü model · high · dikkatli analiz gerekiyor
+
+> kullanıcı listesine sayfalama ekle ve testlerini yaz
+  Kod işi, menüde seçtiğin model yapıyor
 ```
 
 *Yukarıdaki satırlar örnektir. Gerekçeyi sınıflandırıcı yazar, bu yüzden sende farklı çıkar. Gerçek satırda modelin adı ve sürümü yazar.*
 
 > Bu bir topluluk projesidir. Anthropic tarafından yapılmadı ve Anthropic ile bağlantısı yoktur.
+
+## Kod işleri sende kalır
+
+Kod yazan, değiştiren, düzelten ya da inceleyen promptlar **yönlendirilmez**. Onları menüde seçtiğin model yapar, efor da senin seçtiğindir. claudestair geri kalan her şeyi yönlendirir: sohbet, sorular, açıklamalar, araştırma, yazı, çeviri, komutlar.
+
+Kod işleri de yönlendirilsin istersen `/claudestair code on` yaz. Bunu yalnızca küçük görevlerde denedik, [İşe yarıyor mu?](#işe-yarıyor-mu) bölümüne bak. Adıyla istediğin ya da sabitlediğin model kod işlerini de yapar.
 
 ## Kota dostu
 
@@ -57,13 +66,13 @@ claude plugin uninstall claudestair@claudestair
 1. Promptu gönderirsin.
 2. En ucuz model onu oturumun son dört mesajıyla birlikte okur. Denememizde bu yaklaşık bir saniye sürdü.
 3. İşin ne kadar zor olduğuna karar verir ve bir efor seviyesi seçer. İki komşu basamak arasında kararsız kalırsa üsttekini alır.
-4. Prompt o zorluğa uyan modelde çalışır. Tek bir satır seçimi ve kısa gerekçesini senin dilinde gösterir.
+4. Kod işi menüdeki modele gider. Diğer promptlar o zorluğa uyan modelde çalışır. Tek bir satır seçimi ve kısa gerekçesini senin dilinde gösterir.
 
 | İşin zorluğu | Nereye gider |
 |---|---|
-| Sohbet, kısa sorular, çeviri, ad değiştirme, küçük düzeltmeler, iyi tarif edilmiş tek bir fonksiyon | En küçük model |
-| Sıradan özellikler, nedeni belli hatalar, testler, kod açıklama, gündelik yazılar | Orta bir model |
-| Nedeni belirsiz hatalar, çok dosyalı değişiklikler, mimari, güvenlik, veri geçişi, eşzamanlılık | Güçlü bir model |
+| Sohbet, kısa sorular, çeviri, bilinen bir komutu çalıştırma | En küçük model |
+| Kod açıklama ya da özetleme, gündelik yazılar | Orta bir model |
+| Dikkatli analiz, mimari ve güvenlik soruları | Güçlü bir model |
 | Yalnızca en zor işler | Kullanabildiğin en güçlü model |
 
 Efor seviyesi `low`, `medium`, `high`, `xhigh` ya da `max` olabilir.
@@ -98,6 +107,8 @@ Adını yazman yeter. Yazmadığın kısmı claudestair tamamlar.
 | `/claudestair` | Durumu ve son seçimi gösterir |
 | `/claudestair on` | Yönlendirmeyi açar |
 | `/claudestair off` | Yönlendirmeyi kapatır |
+| `/claudestair code on` | Kod işlerini de yönlendirir |
+| `/claudestair code off` | Kod işlerini menüdeki modele bırakır (varsayılan) |
 | `/claudestair reset` | Tüm sohbetlerin ve bu sohbetin ayarlarını siler |
 
 ## Ayarları düz cümleyle değiştir
@@ -139,7 +150,7 @@ Tam bu kelimeleri yazman gerekmez. Sınıflandırıcı başka söyleyişleri ve 
 
 ## İşe yarıyor mu?
 
-Kendi kendini denetleyen 10 kod göreviyle küçük bir deneme yaptık. Her görev ikişer kez çözüldü.
+Kod işlerini açıp kendi kendini denetleyen 10 görevle küçük bir deneme yaptık. Her görev ikişer kez çözüldü.
 
 | Görevler nereye gitti | Çözülen | Maliyet |
 |---|---|---|

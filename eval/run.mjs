@@ -16,7 +16,7 @@ import { EFFORTS, findNames, linesOf, mayHaveRule } from '../hooks/names.js'
 import { extractSettings } from '../hooks/settings.js'
 import { changeFor, rungFor } from '../hooks/stair.js'
 import { REPO, TASKS } from './projects.mjs'
-import { CATALOG, NAMES, ROUTING, RULES } from './prompts.mjs'
+import { CATALOG, NAMES, ROUTING, RULES, isCode } from './prompts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const tempDir = name => realpathSync(mkdtempSync(join(tmpdir(), `claudestair-${name}-`)))
@@ -63,13 +63,14 @@ async function routing(model, repeats = 2) {
   const rows = await pool(ROUTING.flatMap(([prompt, l1, l2, e1, e2, history]) => Array.from({ length: repeats }, () => async () => {
     const { choice, error, usd } = await classify(model, prompt, history)
     return { prompt, expected: `${l1}-${l2} ${e1}-${e2}`, choice, error, usd,
+      code: !choice ? 'error' : [null, choice.code].includes(isCode(prompt)) ? 'ok' : choice.code ? 'wrongly coding' : 'wrongly not coding',
       level: choice ? side(choice.level, l1, l2) : 'error',
       effort: choice ? side(EFFORTS.indexOf(choice.effort), EFFORTS.indexOf(e1), EFFORTS.indexOf(e2)) : 'error' }
   })), 6)
   save('routing', rows)
   const count = k => rows.reduce((o, x) => ({ ...o, [x[k]]: (o[x[k]] ?? 0) + 1 }), {})
-  console.log({ calls: rows.length, level: count('level'), effort: count('effort'), usd: sum(rows) })
-  for (const x of rows) if (x.level !== 'ok' || x.effort !== 'ok') console.log(`${x.prompt} | expected ${x.expected} | chosen ${x.choice ? `${x.choice.level} ${x.choice.effort}` : x.error} | level ${x.level}, effort ${x.effort}`)
+  console.log({ calls: rows.length, level: count('level'), effort: count('effort'), code: count('code'), usd: sum(rows) })
+  for (const x of rows) if (x.level !== 'ok' || x.effort !== 'ok' || x.code !== 'ok') console.log(`${x.prompt} | expected ${x.expected} | chosen ${x.choice ? `${x.choice.level} ${x.choice.effort}` : x.error} | level ${x.level}, effort ${x.effort}, ${x.code}`)
   for (const x of rows.filter((_, i) => i % (repeats * 5) === 0)) console.log(`${x.choice?.language}: ${x.prompt.slice(0, 50)} -> ${x.choice?.reason}`)
 }
 

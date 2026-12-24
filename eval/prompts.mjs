@@ -47,6 +47,11 @@ export const ROUTING = [
   ['still broken', 3, 3, 'high', 'xhigh', u('requests hang at random under load', 'I raised the pool size. This was the second attempt.')],
 ]
 
+// Which of these prompts are coding work. Those that could be seen either way are left out.
+const NOT_CODE = /^(?:good morning|kaç gün|what does git|run the linter|translate the|summarize what|explain how|write the release|why\?|thanks)/
+const EITHER_WAY = /^(?:bu json u|design a rate)/
+export const isCode = prompt => (EITHER_WAY.test(prompt) ? null : !NOT_CODE.test(prompt))
+
 // [prompt, model that must run, or null when the name is not a request]
 export const NAMES = [
   ['mountain', 'mountain'],

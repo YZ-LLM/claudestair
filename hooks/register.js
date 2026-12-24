@@ -117,6 +117,8 @@ async function choose($, e, text, settings, isTyped, language) {
       reason: wanted ? texts.asked : texts.pinned,
       isNamed: Boolean(wanted),
     }
+  } else if (choice?.code && !setting.code && !rule) {
+    return { choice: null, language: spoken, rule: null, isCode: true }
   } else if (choice) {
     result = { model: rungFor(choice.level, LEVEL_COUNT, catalog.lines, setting).model, effort: names.effort ?? choice.effort, reason: choice.reason }
   }
@@ -129,7 +131,7 @@ function line({ model, effort, reason }, texts) {
   return { name, row: `${name} · ${effort ?? texts.sessionEffort} · ${reason}` }
 }
 
-const defaults = { off: false, pinned: null, lowest: null, highest: null, excluded: [] }
+const defaults = { off: false, pinned: null, lowest: null, highest: null, excluded: [], code: false }
 
 // Settings of this chat override the global ones.
 async function readSettings($) {
@@ -156,7 +158,7 @@ export function register(on) {
     await $.command.register({
       name: 'claudestair',
       description: 'Turn routing on or off, reset its settings, or show its status',
-      argumentHint: '[on|off|reset]',
+      argumentHint: '[on|off|code on|code off|reset]',
     })
     // Not awaited: the session must not wait for this.
     void readCatalog($).catch(() => {})
@@ -168,6 +170,8 @@ export function register(on) {
     const arg = e.args.trim().toLowerCase()
     if (arg === 'off') await writeSettings($, { scope: 'global', change: { off: true } })
     if (arg === 'on') await writeSettings($, { scope: 'global', change: { off: false } })
+    if (arg === 'code on') await writeSettings($, { scope: 'global', change: { code: true } })
+    if (arg === 'code off') await writeSettings($, { scope: 'global', change: { code: false } })
     if (arg === 'reset') {
       await $.store.set('global', {})
       await $.store.set('chat:' + (await $.session.id()), {})
@@ -176,7 +180,7 @@ export function register(on) {
     const texts = textsFor(await $.store.get('language'))
     const last = lastChoice && catalog ? line(lastChoice, texts).row : null
     return {
-      text: texts.status({ off: active.off, steps: catalog && stairFor(catalog.lines, active).map(x => x.name).join(', '), pinned: active.pinned?.model, last }),
+      text: texts.status({ off: active.off, code: active.code, steps: catalog && stairFor(catalog.lines, active).map(x => x.name).join(', '), pinned: active.pinned?.model, last }),
       isTextDisplayOnly: true,
     }
   })
@@ -239,7 +243,7 @@ export function register(on) {
       lastChoice = choice
       $.ui.log(row)
     } else {
-      $.ui.log(texts.failed(problem))
+      $.ui.log(chosen.isCode ? texts.code : texts.failed(problem))
     }
     if (choice?.isNamed) {
       // Otherwise the model may read "ask <model>" as a task and hand it to a subagent.

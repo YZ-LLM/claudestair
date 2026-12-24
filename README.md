@@ -8,22 +8,31 @@
 
 claudestair is a mod for [Claude Code](https://code.claude.com/docs). It works in the terminal and in the Code tab of Claude Desktop.
 
-"Thanks!" does not need the same model as "find out why the server crashes every two days". Still, most people pick one model and leave it there. Then easy prompts cost too much, or hard ones get too little thought. claudestair reads each prompt first and sends it to the lowest step of the stair that should do the job.
+"Thanks!" does not need the same model as "compare these three database designs for our growth plan". Still, most people pick one model and leave it there. Then easy prompts cost too much, or hard ones get too little thought. claudestair reads each prompt first and sends it to the lowest step of the stair that should do the job.
 
 ```text
 > what does http 409 mean
   small model · low · short factual question
 
-> add pagination to the user list and write tests
-  middle model · medium · normal feature with tests
+> explain how login works in this project
+  middle model · medium · explaining existing code
 
-> login crashes at random, I can't reproduce it, fix it
-  strong model · high · unclear bug, needs careful analysis
+> weigh the risks of splitting our database per region
+  strong model · high · careful analysis with trade-offs
+
+> add pagination to the user list and write tests
+  Coding work, your own model from the menu does it
 ```
 
 *The lines above are illustrations. The reason is written by the classifier, so yours will differ. The real line shows the name and version of the model.*
 
 > This is a community project. It is not made by or affiliated with Anthropic.
+
+## Coding work stays yours
+
+Prompts that write, change, fix or review code are **not** routed. The model and effort from the menu do them. claudestair routes everything else: chat, questions, explanations, research, writing, translation and commands.
+
+If you want coding work routed too, type `/claudestair code on`. We tested that only on small tasks, see [Does it work?](#does-it-work) A model you ask for by name or pin also does coding work.
 
 ## Quota-friendly
 
@@ -57,13 +66,13 @@ claude plugin uninstall claudestair@claudestair
 1. You send a prompt.
 2. The cheapest model reads it, together with the last four messages of the session. In our test this took about one second.
 3. It rates how hard the work is and picks an effort level. If it hesitates between two neighbours, it takes the higher one.
-4. Your prompt runs on the matching model, and one line shows the choice with a short reason in your language.
+4. Coding work goes to the model from the menu. Any other prompt runs on the matching model, and one line shows the choice with a short reason in your language.
 
 | Difficulty of the work | Where it goes |
 |---|---|
-| Chat, short questions, translation, renames, small edits, one well-described function | The smallest model |
-| Normal features, bugs with a clear cause, tests, explaining code, routine writing | A middle model |
-| Unclear bugs, changes across many files, architecture, security, migrations, concurrency | A strong model |
+| Chat, short questions, translation, running a known command | The smallest model |
+| Explaining or summarizing code, routine writing | A middle model |
+| Careful analysis, architecture and security questions | A strong model |
 | Only the hardest problems | The strongest model you can use |
 
 The effort level can be `low`, `medium`, `high`, `xhigh` or `max`.
@@ -98,6 +107,8 @@ This holds for that one prompt. It may go above the highest model you set. `don'
 | `/claudestair` | Shows the status and the last choice |
 | `/claudestair on` | Turns routing on |
 | `/claudestair off` | Turns routing off |
+| `/claudestair code on` | Routes coding work too |
+| `/claudestair code off` | Leaves coding work to the model from the menu (default) |
 | `/claudestair reset` | Clears the settings for all chats and for this chat |
 
 ## Change settings in plain words
@@ -139,7 +150,7 @@ You do not have to use these exact words. The classifier understands other wordi
 
 ## Does it work?
 
-We ran a small test with 10 coding tasks that check themselves, each solved twice.
+We ran a small test with coding work turned on: 10 tasks that check themselves, each solved twice.
 
 | Where the tasks went | Solved | Cost |
 |---|---|---|

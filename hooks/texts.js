@@ -11,6 +11,7 @@ const EN = {
     unreadable: 'the check gave no clear answer',
     models: 'the list of models is not known yet',
   }[why]}), using the session model`,
+  code: 'Coding work, your own model from the menu does it',
   answeredBy: 'Answered by',
   setting: 'Setting',
   thisChat: x => `${x} in this chat`,
@@ -23,7 +24,7 @@ const EN = {
   excluded: x => `not used: ${x}`,
   untilNewer: x => `${x} (a newer one may come)`,
   allAllowed: 'all models may be used',
-  status: ({ off, steps, pinned, last }) => `claudestair is ${off ? 'off' : 'on'}. Models: ${steps || 'unknown'}.${pinned ? ` Pinned model: ${pinned}.` : ''} Last choice: ${last ?? 'none'}`,
+  status: ({ off, code, steps, pinned, last }) => `claudestair is ${off ? 'off' : 'on'}. Models: ${steps || 'unknown'}. Coding work: ${code ? 'routed too' : 'your model from the menu'}.${pinned ? ` Pinned model: ${pinned}.` : ''} Last choice: ${last ?? 'none'}`,
 }
 
 const TR = {
@@ -38,6 +39,7 @@ const TR = {
     unreadable: 'kontrol net cevap vermedi',
     models: 'model listesi henüz bilinmiyor',
   }[why]}), oturumun modeli kullanılıyor`,
+  code: 'Kod işi, menüde seçtiğin model yapıyor',
   answeredBy: 'Cevaplayan',
   setting: 'Ayar',
   thisChat: x => `bu sohbette ${x}`,
@@ -50,7 +52,7 @@ const TR = {
   excluded: x => `kullanılmayanlar: ${x}`,
   untilNewer: x => `${x} (daha yenisi gelebilir)`,
   allAllowed: 'tüm modeller kullanılabilir',
-  status: ({ off, steps, pinned, last }) => `claudestair ${off ? 'kapalı' : 'açık'}. Modeller: ${steps || 'bilinmiyor'}.${pinned ? ` Sabit model: ${pinned}.` : ''} Son seçim: ${last ?? 'yok'}`,
+  status: ({ off, code, steps, pinned, last }) => `claudestair ${off ? 'kapalı' : 'açık'}. Modeller: ${steps || 'bilinmiyor'}. Kod işleri: ${code ? 'yönlendiriliyor' : 'menüdeki modelin'}.${pinned ? ` Sabit model: ${pinned}.` : ''} Son seçim: ${last ?? 'yok'}`,
 }
 
 export const textsFor = language => (/^(?:turkish|türkçe)$/i.test(language ?? '') ? TR : EN)

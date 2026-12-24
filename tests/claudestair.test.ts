@@ -367,3 +367,16 @@ test('a failed check is tried once more, and the line says why it failed', async
   expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }, { model: 'session-model', effort: 'medium' }])
   expect(g.lines[1]).toBe('Could not choose (the check took too long), using the session model')
 })
+
+test('coding work stays with the model of the menu until it is turned on', async ($, on) => {
+  const g = setup(on, () => reply('pebble', 'low', { code: true }))
+  await send($, 'fix the typo in app.js')
+  await step($)
+  await send($, 'ask rock: fix the typo in app.js')
+  await step($)
+  await $.command.run({ command: 'claudestair', args: 'code on' })
+  await send($, 'fix the typo in app.js')
+  await step($)
+  expect(g.lines[0]).toBe('Coding work, your own model from the menu does it')
+  expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }, { model: 'rock', effort: 'low' }, { model: 'pebble', effort: 'low' }])
+})

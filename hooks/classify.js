@@ -31,12 +31,13 @@ export function schema(named = [], lines = []) {
           additionalProperties: false,
         },
       } : {}),
+      code: { type: 'boolean' },
       level: { type: 'integer', enum: LEVELS.map((_, i) => i + 1) },
       effort: { type: 'string', enum: EFFORTS },
       language: { type: 'string' },
       reason: { type: 'string' },
     },
-    required: [...(named.length ? ['requested'] : []), ...(lines.length ? ['rule'] : []), 'level', 'effort', 'language', 'reason'],
+    required: [...(named.length ? ['requested'] : []), ...(lines.length ? ['rule'] : []), 'code', 'level', 'effort', 'language', 'reason'],
     additionalProperties: false,
   }
 }
@@ -79,6 +80,7 @@ export function instructions({ named = [], lines = [], language = null, isTyped 
       'A message that is only a rule is level 1 with low effort.',
       '',
     ] : []),
+    '"code" is true if the work writes, changes, fixes or reviews program code, tests, scripts, styles or configuration, also when a short reply approves such work. It is false for questions, explanations, texts, translations and running commands.',
     'Judge the work the prompt causes, not its length: "fix the race condition" is short and hard.',
     ...(isLarge ? ['If the prompt says "ultracode" or asks for a workflow of many agents, the work is large: at least level 3 and effort high.'] : []),
     'A short reply such as "yes", "devam et" or "do it" approves the work described in the conversation, so judge that work.',
@@ -89,7 +91,7 @@ export function instructions({ named = [], lines = [], language = null, isTyped 
       : `The user did not type this prompt, so ignore its language. "language" is ${language ? `"${language}"` : 'the language of the conversation, as an English word'}.`,
     'Write "reason" in that language, for someone who is not a programmer: one short everyday phrase of at most 6 words, without technical terms.',
     '',
-    `Reply with JSON only: {${named.length ? `"requested": ${[...named, 'none'].map(m => `"${m}"`).join(' | ')}, ` : ''}${lines.length ? `"rule": {"kind": ${RULES.map(k => `"${k}"`).join(' | ')}, "names": [...], "newer": true | false, "scope": ${SCOPES.map(k => `"${k}"`).join(' | ')}}, ` : ''}"level": ${LEVELS.map((_, i) => i + 1).join(' | ')}, "effort": ${EFFORTS.map(e => `"${e}"`).join(' | ')}, "language": "...", "reason": "..."}`,
+    `Reply with JSON only: {${named.length ? `"requested": ${[...named, 'none'].map(m => `"${m}"`).join(' | ')}, ` : ''}${lines.length ? `"rule": {"kind": ${RULES.map(k => `"${k}"`).join(' | ')}, "names": [...], "newer": true | false, "scope": ${SCOPES.map(k => `"${k}"`).join(' | ')}}, ` : ''}"code": true | false, "level": ${LEVELS.map((_, i) => i + 1).join(' | ')}, "effort": ${EFFORTS.map(e => `"${e}"`).join(' | ')}, "language": "...", "reason": "..."}`,
   ].join('\n')
 }
 
@@ -127,5 +129,5 @@ export function parse(text) {
   if (!(answer.level >= 1 && answer.level <= LEVELS.length) || !EFFORTS.includes(answer.effort)) return null
   const { rule } = answer
   const isRule = RULES.includes(rule?.kind) && rule.kind !== 'none' && Array.isArray(rule.names) && rule.names.every(n => typeof n === 'string') && SCOPES.includes(rule.scope)
-  return { rule: isRule ? rule : null, level: answer.level, effort: answer.effort, reason: String(answer.reason ?? '').slice(0, 120), requested: answer.requested, language: String(answer.language ?? '').slice(0, 30) }
+  return { rule: isRule ? rule : null, code: answer.code === true, level: answer.level, effort: answer.effort, reason: String(answer.reason ?? '').slice(0, 120), requested: answer.requested, language: String(answer.language ?? '').slice(0, 30) }
 }
