@@ -118,6 +118,7 @@ Set these in the plugin's settings:
 - **One extra model call per prompt.** It contains your prompt and the last four messages of the session. Long texts are shortened. The call is skipped when you name both model and effort.
 - **Where it goes.** Through Claude Code to Anthropic, on your own account. It counts toward your usage. The plugin contacts no other service.
 - **What it stores.** Only its settings, on your machine.
+- **What it changes in a request.** Only the model and the effort level of the main conversation. It does not touch Claude's reply, and it does not add, change or remove tool calls.
 - **What it adds.** A short note to Claude when you name a model, change a setting or ask which model is answering.
 
 ## Good to know

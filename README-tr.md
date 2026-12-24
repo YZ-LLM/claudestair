@@ -118,6 +118,7 @@ Bunları eklentinin ayarlarından değiştir:
 - **Prompt başına bir ek model çağrısı.** İçinde promptun ve oturumun son dört mesajı bulunur. Uzun metinler kısaltılır. Modeli ve eforu birlikte yazarsan bu çağrı yapılmaz.
 - **Nereye gider.** Claude Code üzerinden, kendi hesabınla Anthropic'e gider. Kullanımından düşer. Eklenti başka hiçbir servise bağlanmaz.
 - **Ne saklar.** Yalnızca ayarlarını, senin bilgisayarında.
+- **İstekte neyi değiştirir.** Yalnızca ana sohbetin modelini ve efor seviyesini. Claude'un cevabına dokunmaz. Araç çağrısı eklemez, değiştirmez, silmez.
 - **Ne ekler.** Bir modeli adıyla istediğinde, ayar değiştirdiğinde ya da hangi modelin cevapladığını sorduğunda Claude'a kısa bir not ekler.
 
 ## Bilmende yarar var
