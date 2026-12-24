@@ -15,6 +15,8 @@ const UNWANTED_AFTER = /^\s*(?:\p{L}+\s+)?(?:kullanma|sorma|olmasın|değil|hari
 
 // Model names can also be ordinary words, and they appear in code.
 // Only these forms are taken as a request at once. The classifier judges every other mention.
+// "write a <name>" means a thing, and "claude-<name>-1-2" inside a sentence is a value in code.
+const THING_BEFORE = /(?:(?<!\p{L})(?:an?|bir)\s+(?:\p{L}+\s+)?|claude-)$/iu
 const NAME_ALONE_BEFORE = /(?:^|\n)\s*(?:claude[ -])?$/iu
 const NAME_ALONE_AFTER = /^\s*(?:$|[:,.!\n])/u
 const ASK_BEFORE = /(?<!\p{L})(?:ask|let)\s+(?:claude[ -])?$/iu
@@ -58,13 +60,15 @@ export function findNames(prompt, catalog) {
     const version = m[2]?.replace('-', '.')
     const model = catalog.models.find(x => version && x.name === `${line} ${version}`)?.id ?? catalog.lines.find(x => x.line === line).model
     const own = EFFORT_NAMES[m[3]?.toLowerCase()]
+    const certain = Boolean(own) || isRequest(before, after)
+    if (!certain && THING_BEFORE.test(before)) continue
     const previous = found.get(line)
     // If a model is named twice, the more specific mention wins.
     found.set(line, {
       line,
       model: !version && previous ? previous.model : model,
       effort: own ?? previous?.effort,
-      certain: Boolean(own) || isRequest(before, after) || Boolean(previous?.certain),
+      certain: certain || Boolean(previous?.certain),
     })
   }
   const near = effortIn(EFFORT_NEAR_MODEL, text)

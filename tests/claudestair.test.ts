@@ -15,10 +15,9 @@ const ok = text => ({ value: { status: 200, ok: true, headers: {}, text } })
 const down = { value: { status: 503, ok: false, headers: {}, text: '' } }
 
 function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true, hasPrices = true, answers = VERSION } = {}) {
-  const seen = { requests: [], probes: [], steps: [], notes: [], lines: [], now: 1e12, models, answers }
+  const seen = { requests: [], probes: [], steps: [], notes: [], lines: [], models, answers, clock: mock.clock(on, { now: 1e12 }) }
   let usd = 0
   mock.store(on, {})
-  on('clock.now', () => ({ value: seen.now }))
   on('session.authorize', () => ({ value: { handle: 'h', kind: 'bearer' } }))
   on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: {}, cost: { usd } } }))
   on('http.fetch', ($, e) => {
@@ -198,7 +197,7 @@ test('a model asked who it is learns its own name, not the one in the menu', asy
 
 test('a model name that is only a topic does not route the prompt', async ($, on) => {
   const g = setup(on, () => reply('stone', 'low', { requested: 'none' }))
-  await send($, 'write about a pebble in the sea')
+  await send($, 'why did pebble answer my last question')
   await step($)
   expect(g.requests[0].schema.properties.requested.enum).toEqual(['pebble', 'none'])
   expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }])
@@ -239,15 +238,18 @@ test('another session cannot change settings', async ($, on) => {
   expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }])
 })
 
-const DAY = 25 * 60 * 60 * 1000
+// The new look at the models runs beside the prompt, so the test lets it finish.
+async function nextDay($, g) {
+  await g.clock.advance(25 * 60 * 60 * 1000)
+  await send($, 'hello again')
+  for (let i = 0; i < 50; i++) await g.clock.settle()
+}
 
 test('a new line of models becomes a step, and a retired one disappears', async ($, on) => {
   const g = setup(on, e => (e.prompt.includes('hard') ? choice('mountain', 'high') : choice('pebble', 'low')))
   await send($, 'hello')
   g.models = ['summit-6', 'rock-5-6', 'mountain-5-2', 'stone-5-6']
-  g.now += DAY
-  await send($, 'hello again')
-  for (let i = 0; i < 200; i++) await $.clock.now()
+  await nextDay($, g)
   await send($, 'hard work')
   await step($)
   await send($, 'easy work')
@@ -259,9 +261,7 @@ test('a new line of models becomes a step, and a retired one disappears', async 
 test('models are asked only once while nothing changes', async ($, on) => {
   const g = setup(on, () => choice('pebble', 'low'))
   await send($, 'hello')
-  g.now += DAY
-  await send($, 'hello')
-  for (let i = 0; i < 200; i++) await $.clock.now()
+  await nextDay($, g)
   await send($, 'hello')
   expect(g.probes).toHaveLength(4)
 })
@@ -293,4 +293,11 @@ test('if nothing is known the session model answers', async ($, on) => {
   await send($, 'write the tests')
   await step($)
   expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }])
+})
+
+test('"write a <name>" asks for a thing, not for a model', async ($, on) => {
+  const g = setup(on, () => choice('stone', 'low'))
+  await send($, 'write a pebble about the sea')
+  await send($, 'replace claude-rock-5-5 with claude-rock-5-6 in config.ts')
+  expect(g.requests.map(r => 'requested' in r.schema.properties)).toEqual([false, false])
 })

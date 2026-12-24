@@ -51,8 +51,8 @@ export function instructions({ named = [], language = null, isTyped = true } = {
     '- max: almost never; only when correctness matters far more than time and cost',
     '',
     ...(named.length ? [
-      `The prompt contains these names: ${named.join(', ')}. Set "requested" to the one that the user tells to do the work of this prompt.`,
-      'Set "requested" to "none" if the name is only a topic, a poem or a story, a value in code or settings, or a model that is being discussed or compared.',
+      `The prompt contains these names: ${named.join(', ')}. Set "requested" to a name only if the user tells that model to do the work of this prompt, as in "let X look at this".`,
+      'In every other case set it to "none": a poem or a story, a value in code or settings, an ordinary word, or a model that the user asks about, compares or complains about.',
       'Pick "level" and "effort" for the work itself in either case.',
       '',
     ] : []),

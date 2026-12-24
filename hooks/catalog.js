@@ -48,7 +48,9 @@ async function readPrices($) {
   }
 }
 
-const spent = async $ => (await $.session.usage()).cost?.usd ?? 0
+async function spent($) {
+  return (await $.session.usage()).cost?.usd ?? 0
+}
 
 // "claude-name-1-2-20300101" -> "name 1.2"
 export function nameOf(id, models) {
