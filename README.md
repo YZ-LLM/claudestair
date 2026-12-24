@@ -2,6 +2,8 @@
 
 **The right Claude model and effort for every prompt, chosen for you.**
 
+**Quota-friendly:** easy prompts stop using up your big-model quota.
+
 *[Türkçe](README-tr.md)*
 
 claudestair is a mod for [Claude Code](https://code.claude.com/docs). It works in the terminal and in the Code tab of Claude Desktop.
@@ -22,6 +24,17 @@ claudestair is a mod for [Claude Code](https://code.claude.com/docs). It works i
 *The lines above are illustrations. The reason is written by the classifier, so yours will differ.*
 
 > This is a community project. It is not made by or affiliated with Anthropic.
+
+## Quota-friendly
+
+Your Claude usage limit goes further when small jobs run on small models. claudestair is built around that:
+
+- **It starts low.** Every prompt goes to the smallest model and lowest effort that should be enough. Opus is kept for work that needs it.
+- **It checks cheaply.** The extra call uses Haiku at low effort. In our test 80 of them cost $0.016 at API prices, about $0.0002 per prompt.
+- **It stays capped.** Fable is never picked on its own unless you allow it.
+- **It measured well.** The chosen steps cost about half of sending everything to Opus at high effort. See [Does it work?](#does-it-work)
+
+How much you save depends on your prompts and on the model you use today. If you already run everything on Haiku, claudestair will use more, not less.
 
 ## Install
 

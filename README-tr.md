@@ -2,6 +2,8 @@
 
 **Her prompt için doğru Claude modelini ve eforunu senin yerine seçer.**
 
+**Kota dostu:** kolay promptlar büyük model kotanı harcamaz.
+
 *[English](README.md)*
 
 claudestair, [Claude Code](https://code.claude.com/docs) için bir mod. Terminalde ve Claude Desktop'ın Code sekmesinde çalışır.
@@ -22,6 +24,17 @@ claudestair, [Claude Code](https://code.claude.com/docs) için bir mod. Terminal
 *Yukarıdaki satırlar örnektir. Gerekçeyi sınıflandırıcı yazar, bu yüzden sende farklı çıkar.*
 
 > Bu bir topluluk projesidir. Anthropic tarafından yapılmadı ve Anthropic ile bağlantısı yoktur.
+
+## Kota dostu
+
+Küçük işler küçük modellerde çalışınca Claude kullanım limitin daha uzun yeter. claudestair bunun üzerine kuruldu:
+
+- **Alttan başlar.** Her prompt, yetmesi beklenen en küçük modele ve en düşük efora gider. Opus gerçekten gereken işlere kalır.
+- **Kontrolü ucuzdur.** Ek çağrı low eforlu Haiku ile yapılır. Denememizde 80 çağrı API fiyatıyla 0,016 $ tuttu. Bu, prompt başına yaklaşık 0,0002 $ eder.
+- **Tavanı vardır.** Sen izin vermeden Fable'ı kendiliğinden seçmez.
+- **Ölçümü iyi çıktı.** Seçilen basamaklar, her şeyi high eforlu Opus'a göndermenin yaklaşık yarısına mal oldu. [İşe yarıyor mu?](#işe-yarıyor-mu) bölümüne bak.
+
+Ne kadar tasarruf edeceğin promptlarına ve bugün kullandığın modele bağlıdır. Zaten her şeyi Haiku ile yapıyorsan claudestair daha az değil, daha çok kota kullanır.
 
 ## Kurulum
 
