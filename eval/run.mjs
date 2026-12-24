@@ -41,8 +41,8 @@ async function pool(jobs, limit) {
 }
 
 // The same call as in the plugin: low effort, no thinking.
-async function classify(prompt, history = [], named = []) {
-  const r = await claude({ model: 'haiku', effort: 'low', system: instructions(MODELS, named), prompt: request(prompt, history, null, 0), env: { MAX_THINKING_TOKENS: '0' } })
+async function classify(prompt, history = [], options = {}) {
+  const r = await claude({ model: 'haiku', effort: 'low', system: instructions(MODELS, options), prompt: request(prompt, history, null, 0), env: { MAX_THINKING_TOKENS: '0' } })
   return { ...r, choice: r.error ? null : parse(r.text, MODELS) }
 }
 
@@ -54,13 +54,14 @@ async function routing(repeats) {
   const rows = await pool(ROUTING.flatMap(([prompt, m1, m2, e1, e2, history]) => Array.from({ length: repeats }, () => async () => {
     const r = await classify(prompt, history)
     const m = MODELS.indexOf(r.choice?.model), e = EFFORTS.indexOf(r.choice?.effort)
-    return { prompt, expected: `${m1}-${m2} ${e1}-${e2}`, chosen: r.choice, error: r.error, usd: r.usd,
+    return { prompt, expected: `${m1}-${m2} ${e1}-${e2}`, chosen: r.choice, language: r.choice?.language, reason: r.choice?.reason, error: r.error, usd: r.usd,
       model: r.choice ? side(m, MODELS.indexOf(m1), MODELS.indexOf(m2)) : 'error',
       effort: r.choice ? side(e, EFFORTS.indexOf(e1), EFFORTS.indexOf(e2)) : 'error' }
   })), 4)
   save('routing', rows)
   const count = k => rows.reduce((o, x) => ({ ...o, [x[k]]: (o[x[k]] ?? 0) + 1 }), {})
   console.log({ calls: rows.length, model: count('model'), effort: count('effort'), usd: sum(rows) })
+  for (const x of rows.filter((_, i) => i % repeats === 0)) console.log(`${x.language}: ${x.prompt.slice(0, 50)} -> ${x.reason}`)
   for (const x of rows) if (x.model !== 'ok' || x.effort !== 'ok') console.log(`${x.prompt} | expected ${x.expected} | chosen ${x.chosen ? `${x.chosen.model} ${x.chosen.effort}` : x.error} | model ${x.model}, effort ${x.effort}`)
 }
 
@@ -71,7 +72,7 @@ async function names(repeats) {
     if (certain.length === 1) return { prompt, expected, got: certain[0].model, by: 'rule', usd: 0 }
     const candidates = (certain.length ? certain : models).map(x => x.model)
     if (!candidates.length) return { prompt, expected, got: null, by: 'rule', usd: 0 }
-    const r = await classify(prompt, [], candidates)
+    const r = await classify(prompt, [], { named: candidates })
     return { prompt, expected, got: candidates.includes(r.choice?.requested) ? r.choice.requested : null, by: 'classifier', choice: r.choice, error: r.error, usd: r.usd }
   })), 4)
   save('names', rows)

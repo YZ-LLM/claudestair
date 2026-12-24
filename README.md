@@ -58,7 +58,7 @@ claude plugin uninstall claudestair@claudestair
 1. You send a prompt.
 2. Claude Haiku reads it, together with the last four messages of the session. In our test this took about one second.
 3. Haiku picks a model and an effort level. If it hesitates between two neighbours, it takes the higher one.
-4. Your prompt runs there, and one line shows the choice.
+4. Your prompt runs there, and one line shows the choice with a short reason in your language.
 
 | Model | Used for |
 |---|---|
@@ -80,7 +80,7 @@ Just write its name. claudestair fills in whatever you leave out.
 | `use fable max to ...` | The newest Fable at `max` |
 | `use fable 5.2 max to ...` | Exactly that |
 
-This holds for that one prompt. It may go above the highest model you set. `don't use opus` does not count as a request for Opus.
+This holds for that one prompt. It may go above the highest model you set. `don't use opus` does not count as a request for Opus, and `write a haiku` is still a poem.
 
 ## Commands
 
@@ -93,7 +93,7 @@ This holds for that one prompt. It may go above the highest model you set. `don'
 
 ## Change settings in plain words
 
-Type a sentence like these as your prompt:
+Start your prompt with a sentence like these:
 
 | Sentence | Effect |
 |---|---|
@@ -117,7 +117,7 @@ Set these in the plugin's settings:
 
 - **One extra model call per prompt.** It contains your prompt and the last four messages of the session. Long texts are shortened. The call is skipped when you name both model and effort.
 - **Where it goes.** Through Claude Code to Anthropic, on your own account. It counts toward your usage. The plugin contacts no other service.
-- **What it stores.** Only its settings, on your machine.
+- **What it stores.** Its settings and the name of the language you write in, on your machine.
 - **What it changes in a request.** Only the model and the effort level of the main conversation. It does not touch Claude's reply, and it does not add, change or remove tool calls.
 - **What it adds.** A short note to Claude when you name a model, change a setting or ask which model is answering.
 
@@ -158,6 +158,8 @@ claude plugin test
 | `hooks/register.js` | Connects to Claude Code and routes each request |
 | `hooks/classify.js` | The guide for the classifier, and finding model names in a prompt |
 | `hooks/settings.js` | Settings in plain sentences |
+| `hooks/texts.js` | The fixed phrases in English and Turkish |
+| `eval/` | The measurements, run with `node eval/run.mjs` |
 | `tests/` | The tests |
 
 To change which work goes to which model, edit `MODEL_GUIDE` in `hooks/classify.js`.

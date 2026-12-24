@@ -61,11 +61,11 @@ export function apply(setting, change, active) {
   return merged
 }
 
-export function describe({ scope, change }) {
-  const where = scope === 'chat' ? 'in this chat' : 'in all chats'
-  if (change.off) return `routing is off ${where}`
-  if (change.pinned) return `always ${change.pinned.model}${change.pinned.effort ? ' ' + change.pinned.effort : ''} ${where}`
-  if (change.lowest) return `lowest model is ${change.lowest} ${where}`
-  if (change.highest) return `highest model is ${change.highest} ${where}`
-  return `routing is on ${where}`
+export function describe({ scope, change }, texts) {
+  const where = scope === 'chat' ? texts.thisChat : texts.allChats
+  if (change.off) return where(texts.off)
+  if (change.pinned) return where(texts.always(change.pinned.model + (change.pinned.effort ? ' ' + change.pinned.effort : '')))
+  if (change.lowest) return where(texts.lowest(change.lowest))
+  if (change.highest) return where(texts.highest(change.highest))
+  return where(texts.on)
 }

@@ -1,8 +1,13 @@
 import { apply, describe, extractSettings } from './settings.js'
+import { textsFor } from './texts.js'
 import { MODELS, allowedModels, displayName, findNames, fullName, instructions, parse, request, schema } from './classify.js'
 
 const TIMEOUT_MS = 8000
 const ASKS_IDENTITY = /modelsin|(?:hangi|ne|kaç|which|what)\s+(?:\p{L}+\s+)?(?:model|sürüm|version)|(?:sen kimsin|who are you)/iu
+
+// Prompts the user wrote. Messages of other sessions, schedules and channels are not among them.
+const TYPED = new Set([undefined, 'composer', 'bridge', 'sdk', 'unclassified'])
+const isTypedPrompt = e => TYPED.has(e.origin?.kind) && !/^\s*<(?:cross-session-message|task-notification|system-reminder)/.test(e.text)
 
 // Choices for prompts whose turn has not started yet. null: the session's own model.
 const pending = new Map()
@@ -12,13 +17,13 @@ let turnChoice = null
 // Versions that really answered bare names in this session, e.g. opus -> "opus 5.6"
 const learned = new Map()
 
-async function classify($, e, text, classifier, models, named) {
+async function classify($, e, text, classifier, models, options) {
   const messages = await $.session.messages()
   const answer = await $.model.complete({
     model: classifier,
-    system: instructions(models, named),
+    system: instructions(models, options),
     prompt: request(text, messages, lastChoice, e.attachments?.length ?? 0),
-    schema: schema(models, named),
+    schema: schema(models, options.named),
     effort: 'low',
     maxTokens: 300,
     timeoutMs: TIMEOUT_MS,
@@ -27,8 +32,8 @@ async function classify($, e, text, classifier, models, named) {
 }
 
 // What the user clearly names is final. The classifier judges unclear mentions and fills in what is missing.
-async function choose($, e, text, classifier, setting) {
-  const names = findNames(text)
+async function choose($, e, text, classifier, setting, isTyped, language) {
+  const names = isTyped ? findNames(text) : { models: [] }
   const certain = names.models.filter(x => x.certain)
   let wanted = certain.length === 1 ? certain[0] : null
   const unclear = wanted ? [] : certain.length ? certain : names.models
@@ -36,27 +41,32 @@ async function choose($, e, text, classifier, setting) {
   let choice = null
   if (!(wanted ?? (unclear.length ? null : pinned))?.effort) {
     try {
-      choice = await classify($, e, text, classifier, allowedModels(setting.highest, setting.lowest), unclear.map(x => x.model))
+      choice = await classify($, e, text, classifier, allowedModels(setting.highest, setting.lowest), { named: unclear.map(x => x.model), language, isTyped })
     } catch {
       // The classifier could not be reached. The prompt must go through anyway.
     }
   }
+  const spoken = isTyped && choice?.language ? choice.language : language
   wanted ??= unclear.find(x => x.model === choice?.requested) ?? null
   const fixed = wanted ?? pinned
+  const texts = textsFor(spoken)
+  let result = null
   if (fixed) {
-    return {
+    result = {
       model: fixed.model,
       effort: fixed.effort ?? names.effort ?? choice?.effort,
-      reason: wanted ? 'you asked for this model' : 'you pinned this model',
+      reason: wanted ? texts.asked : texts.pinned,
       isNamed: Boolean(wanted),
     }
+  } else if (choice) {
+    result = { model: choice.model, effort: names.effort ?? choice.effort, reason: choice.reason }
   }
-  return choice && { model: choice.model, effort: names.effort ?? choice.effort, reason: choice.reason }
+  return { choice: result, language: spoken }
 }
 
-async function line($, { model, effort, reason }) {
+async function line($, { model, effort, reason }, texts) {
   const name = learned.get(model) ?? fullName(model, (await $.session.version()).version)
-  return { name, row: `${name} · ${effort ?? 'session effort'} · ${reason}` }
+  return { name, row: `${name} · ${effort ?? texts.sessionEffort} · ${reason}` }
 }
 
 // Settings of this chat override the global ones.
@@ -101,10 +111,10 @@ export function register(on, options) {
       await $.store.set('chat:' + (await $.session.id()), {})
     }
     const { active } = await readSettings($, defaults)
-    const pinned = active.pinned ? ` Pinned model: ${active.pinned.model}.` : ''
-    const last = lastChoice ? (await line($, lastChoice)).row : 'none'
+    const texts = textsFor(await $.store.get('language'))
+    const last = lastChoice ? (await line($, lastChoice, texts)).row : null
     return {
-      text: `claudestair is ${active.off ? 'off' : 'on'}. Lowest: ${active.lowest}. Highest: ${active.highest}.${pinned} Last choice: ${last}`,
+      text: texts.status({ off: active.off, lowest: active.lowest, highest: active.highest, pinned: active.pinned?.model, last }),
       isTextDisplayOnly: true,
     }
   })
@@ -116,18 +126,24 @@ export function register(on, options) {
       pending.set(e.text, null)
       return next(e)
     }
-    const { settings, rest } = extractSettings(e.text)
+    const isTyped = isTypedPrompt(e)
+    const known = (await $.store.get('language')) ?? null
+    let language = known
+    const { settings, rest } = isTyped ? extractSettings(e.text) : { settings: [], rest: e.text }
     for (const s of settings) await writeSettings($, defaults, s)
     let event = e
     if (settings.length) {
-      const summary = settings.map(describe).join(', ')
-      $.ui.log(`Setting: ${summary}`)
+      // A setting sentence is either Turkish or English.
+      language = /(?<!\p{L})(?:sohbet|kullan|çalış|kapat|aç(?!\p{L})|seç|olsun|yap)/iu.test(e.text) ? 'Turkish' : (language ?? 'English')
+      const texts = textsFor(language)
+      const summary = settings.map(s => describe(s, texts)).join(', ')
+      $.ui.log(`${texts.setting}: ${summary}`)
       const note = rest
         ? 'Do not act on that part of the message; do the rest.'
         : 'Confirm it in one short sentence in the language of the user. Do not use tools.'
       event = { ...e, context: [...(e.context ?? []), `The claudestair plugin already applied this model routing setting: ${summary}. ${note}`] }
       if (!rest) {
-        pending.set(e.text, { model: 'haiku', effort: 'low', reason: 'setting confirmed' })
+        pending.set(e.text, { model: 'haiku', effort: 'low', reason: textsFor(language).confirmed })
         return next(event)
       }
     }
@@ -136,15 +152,19 @@ export function register(on, options) {
       pending.set(e.text, null)
       return next(event)
     }
-    const choice = await choose($, e, rest, classifier, active)
+    const chosen = await choose($, e, rest, classifier, active, isTyped, language)
+    const { choice } = chosen
+    if (chosen.language && chosen.language !== known) await $.store.set('language', chosen.language)
+    const texts = textsFor(chosen.language)
     pending.set(e.text, choice)
     if (choice) {
-      const { name, row } = await line($, choice)
+      const { name, row } = await line($, choice, texts)
       choice.name = name
+      choice.answeredBy = texts.answeredBy
       lastChoice = choice
       $.ui.log(row)
     } else {
-      $.ui.log('Could not classify, using the session model')
+      $.ui.log(texts.failed)
     }
     if (choice?.isNamed) {
       // Otherwise the model may read "ask fable" as a task and hand it to a subagent.
@@ -180,7 +200,7 @@ export function register(on, options) {
       // Corrects the line above the answer. A switch to a fallback model shows up here too.
       if (turnChoice.name && turnChoice.name !== actual) {
         turnChoice.name = actual
-        $.ui.log(`Answered by: ${actual}`)
+        $.ui.log(`${turnChoice.answeredBy}: ${actual}`)
       }
     }
     return result
