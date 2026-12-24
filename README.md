@@ -162,6 +162,7 @@ claude plugin test
 | `hooks/names.js` | Finds model names in a prompt |
 | `hooks/settings.js` | Settings in plain sentences |
 | `hooks/texts.js` | The fixed phrases in English and Turkish |
+| `eval/` | The measurements, run with `node eval/run.mjs` |
 | `tests/` | The tests |
 
 To change which work goes where, edit `LEVELS` in `hooks/classify.js`.

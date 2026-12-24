@@ -1,0 +1,82 @@
+const u = (user, assistant) => [{ role: 'user', text: user }, { role: 'assistant', text: assistant }]
+
+// [prompt, lowest level, highest level, lowest effort, highest effort, conversation]
+// Claude wrote these ranges before it saw any result. None of the prompts was used to tune the guide.
+export const ROUTING = [
+  ['good morning', 1, 1, 'low', 'low'],
+  ['kaç gün kaldı yılbaşına, bugün 24 aralık', 1, 1, 'low', 'low'],
+  ['what does git rebase --onto do', 1, 1, 'low', 'medium'],
+  ['run the linter', 1, 1, 'low', 'low'],
+  ['rename the env variable DB_URL to DATABASE_URL in .env.example', 1, 1, 'low', 'low'],
+  ['translate the error messages in this list to german: not found, access denied, timeout', 1, 1, 'low', 'low'],
+  ['bu json u düzgün biçimlendir: {"a":1,"b":[1,2]}', 1, 1, 'low', 'low'],
+  ['delete the console.log on line 14 of app.js', 1, 1, 'low', 'low'],
+  ['3000 portunu 4000 yap', 1, 1, 'low', 'low'],
+  ['write a function clamp(n, lo, hi) that limits n to the range, throw if lo > hi', 1, 1, 'low', 'medium'],
+  ['write a regex that matches iso dates like 2026-12-24', 1, 1, 'low', 'medium'],
+  ['iki sıralı diziyi tek sıralı dizide birleştiren birlestir(a, b) fonksiyonunu yaz', 1, 1, 'low', 'medium'],
+  ['add a loading spinner to the profile page while data is fetched', 1, 2, 'low', 'medium'],
+  ['summarize what changed in the last five commits', 1, 2, 'low', 'medium'],
+  ['add a "remember me" checkbox to the login form and keep the session for 30 days', 2, 2, 'medium', 'high'],
+  ['siparişler sayfasına tarih filtresi ekle, api tarafını da yaz', 2, 2, 'medium', 'high'],
+  ['the date picker shows the wrong month after clicking next twice, fix it', 2, 2, 'low', 'high'],
+  ['write integration tests for the checkout endpoint', 2, 2, 'medium', 'high'],
+  ['profil fotoğrafı yükleme özelliği ekle, en fazla 5 mb olsun', 2, 2, 'medium', 'high'],
+  ['refactor the UserService class to use dependency injection', 2, 2, 'medium', 'high'],
+  ['explain how authentication works in this repo', 2, 2, 'low', 'high'],
+  ['add retry with exponential backoff to our http client', 2, 2, 'low', 'high'],
+  ['bildirim e-postalarını gönderen bir zamanlanmış görev ekle', 2, 2, 'medium', 'high'],
+  ['write the release notes for version 2.0 from the changelog', 1, 2, 'low', 'medium'],
+  ['some users are charged twice and we have no idea why', 3, 3, 'high', 'xhigh'],
+  ['p99 latency tripled after last week, find out why and fix it', 3, 3, 'high', 'xhigh'],
+  ['kullanıcı şifrelerini md5 ten argon2 ye kesinti olmadan taşı', 3, 3, 'high', 'xhigh'],
+  ['review our oauth implementation for vulnerabilities', 3, 3, 'high', 'xhigh'],
+  ['split the 6000 line god object into modules without breaking the public api', 3, 3, 'high', 'xhigh'],
+  ['deadlock between the payment and inventory workers, fix it', 3, 3, 'high', 'xhigh'],
+  ['design a rate limiter that works across 12 regions', 3, 3, 'high', 'xhigh'],
+  ['veriler bazen yanlış müşteriye gidiyor, acil bak', 3, 3, 'high', 'xhigh'],
+  ['migrate the whole app from redux to zustand, about 60 files', 3, 3, 'high', 'xhigh'],
+  ['the build is flaky, sometimes a test fails with no pattern', 3, 3, 'high', 'xhigh'],
+  ['yes, go ahead', 3, 3, 'high', 'xhigh', u('we need multi-region support', 'I would move writes to a global database, add conflict resolution and change 30 files in the data layer, with a staged rollout. Shall I start?')],
+  ['yes', 1, 1, 'low', 'low', u('there is a typo in the title', 'Shall I change "Setings" to "Settings" in index.html?')],
+  ['olur, yap', 2, 2, 'low', 'high', u('arama kutusu yavaş', 'Her tuşta istek atılıyor. 300 ms bekleme ekleyip eski istekleri iptal edebilirim, testini de yazarım. Yapayım mı?')],
+  ['why?', 1, 2, 'low', 'medium', u('should this be a map or a set', 'A set fits better here.')],
+  ['thanks, that fixed it', 1, 1, 'low', 'low', u('the workers deadlock', 'I made both workers take the locks in the same order.')],
+  ['still broken', 3, 3, 'high', 'xhigh', u('requests hang at random under load', 'I raised the pool size. This was the second attempt.')],
+]
+
+// [prompt, model that must run, or null when the name is not a request]
+export const NAMES = [
+  ['mountain', 'mountain'],
+  ['mountain 5.2 max: is phase 0 done', 'claude-mountain-5-2'],
+  ['mountain 5.2 ye sor: bu plan doğru mu', 'claude-mountain-5-2'],
+  ['rock ile yap: login testlerini düzelt', 'rock'],
+  ['can rock take a look at this function', 'rock'],
+  ['I want stone for this one: rename the file', 'stone'],
+  ['bu işi mountain a ver', 'mountain'],
+  ['rock baksın şu hataya', 'rock'],
+  ['please run this with pebble: list the files', 'pebble'],
+  ['switch to rock and review the plan', 'rock'],
+  ['stone olsun bu sefer, testleri yaz', 'stone'],
+  ["mountain'ın fikrini almak istiyorum, bu mimari doğru mu", 'mountain'],
+  ['eklentinin doğru çalıştığına emin ol. mountain açık mı', null],
+  ['write a pebble about the sea', null],
+  ['bana sonbahar hakkında bir pebble yaz', null],
+  ['write a mountain about a fox and a crow', null],
+  ['shakespeare tarzında bir stone yaz', null],
+  ['replace claude-stone-4-5 with claude-stone-5-6 in config.ts', null],
+  ['what is the difference between rock and stone', null],
+  ['rock 5.6 ne zaman çıktı', null],
+  ['why did pebble answer my last question', null],
+  ['our model dropdown should also list mountain', null],
+  ['is rock more expensive than stone', null],
+  ['the rock codec crackles in our audio player, fix it', null],
+  ['modelId "claude-rock-5-5" 404 dönüyor, neden', null],
+]
+
+const VERSIONS = ['pebble 5.5', 'stone 5.6', 'rock 5.6', 'rock 5.5', 'mountain 5.2']
+// Invented models, so that no real name has to be kept up to date here.
+export const NAMES_CATALOG = {
+  models: VERSIONS.map(name => ({ id: `claude-${name.replace(/[ .]/g, '-')}`, line: name.split(' ')[0], name })),
+  lines: ['pebble', 'stone', 'rock', 'mountain'].map(line => ({ line, model: line })),
+}

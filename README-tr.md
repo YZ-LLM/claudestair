@@ -162,6 +162,7 @@ claude plugin test
 | `hooks/names.js` | Prompttaki model adlarını bulur |
 | `hooks/settings.js` | Düz cümleyle yazılan ayarlar |
 | `hooks/texts.js` | İngilizce ve Türkçe sabit yazılar |
+| `eval/` | Ölçümler, `node eval/run.mjs` ile çalışır |
 | `tests/` | Testler |
 
 Hangi işin nereye gittiğini değiştirmek için `hooks/classify.js` içindeki `LEVELS` bölümünü düzenle.
