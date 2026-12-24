@@ -14,36 +14,44 @@ const learned = new Map()
 
 async function classify($, e, text, classifier, models, named) {
   const messages = await $.session.messages()
-  const choices = [...new Set([...models, ...named])]
   const answer = await $.model.complete({
     model: classifier,
-    system: instructions(choices, named),
+    system: instructions(models, named),
     prompt: request(text, messages, lastChoice, e.attachments?.length ?? 0),
-    schema: schema(choices),
+    schema: schema(models, named),
     effort: 'low',
     maxTokens: 300,
     timeoutMs: TIMEOUT_MS,
   })
-  return answer.isAnswered ? parse(answer.text, choices) : null
+  return answer.isAnswered ? parse(answer.text, models) : null
 }
 
-// What the user names is final. The classifier fills in what is missing.
+// What the user clearly names is final. The classifier judges unclear mentions and fills in what is missing.
 async function choose($, e, text, classifier, setting) {
-  const name = findNames(text)
-  const wanted = name.models.length === 1 ? name.models[0] : null
-  const single = wanted ?? (name.models.length === 0 && setting.pinned ? { ...setting.pinned, effort: name.effort ?? setting.pinned.effort } : null)
-  const extra = { reason: wanted ? 'you asked for this model' : 'you pinned this model', isNamed: Boolean(wanted) }
-  if (single?.effort) return { ...single, ...extra }
+  const names = findNames(text)
+  const certain = names.models.filter(x => x.certain)
+  let wanted = certain.length === 1 ? certain[0] : null
+  const unclear = wanted ? [] : certain.length ? certain : names.models
+  const pinned = setting.pinned ? { ...setting.pinned, effort: names.effort ?? setting.pinned.effort } : null
   let choice = null
-  try {
-    choice = await classify($, e, text, classifier, allowedModels(setting.highest, setting.lowest), single ? [] : name.models.map(x => x.model))
-  } catch {
-    // The classifier could not be reached. The prompt must go through anyway.
+  if (!(wanted ?? (unclear.length ? null : pinned))?.effort) {
+    try {
+      choice = await classify($, e, text, classifier, allowedModels(setting.highest, setting.lowest), unclear.map(x => x.model))
+    } catch {
+      // The classifier could not be reached. The prompt must go through anyway.
+    }
   }
-  if (single) return { model: single.model, effort: choice?.effort, ...extra }
-  if (!choice) return null
-  const named = name.models.find(x => x.model === choice.model)
-  return { ...choice, effort: named?.effort ?? name.effort ?? choice.effort }
+  wanted ??= unclear.find(x => x.model === choice?.requested) ?? null
+  const fixed = wanted ?? pinned
+  if (fixed) {
+    return {
+      model: fixed.model,
+      effort: fixed.effort ?? names.effort ?? choice?.effort,
+      reason: wanted ? 'you asked for this model' : 'you pinned this model',
+      isNamed: Boolean(wanted),
+    }
+  }
+  return choice && { model: choice.model, effort: names.effort ?? choice.effort, reason: choice.reason }
 }
 
 async function line($, { model, effort, reason }) {

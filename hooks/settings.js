@@ -3,7 +3,7 @@ import { MODELS, findNames } from './classify.js'
 // Settings can be written as plain sentences, in English or in Turkish.
 const THIS_CHAT = /(?<!\p{L})(?:(?:in |for |during )?this (?:chat|session|conversation)|bu (?:sohbet|konuşma|oturum|chat)\p{L}*(?: (?:için|boyunca))?|burada)(?!\p{L})/iu
 // "in this chat, always use opus" is one sentence.
-const OPENING_COMMA = new RegExp(`(${THIS_CHAT.source}|from now on|bundan sonra),`, 'giu')
+const OPENING_COMMA = new RegExp(`^(${THIS_CHAT.source}|from now on|bundan sonra),`, 'iu')
 const NAME_EN = '(?:claude ?stairs?|(?:the )?(?:effort )?(?:ladder|stairs?))'
 // Accepts common typos of "merdiven" too.
 const NAME_TR = '(?:claude ?stair\\p{L}*(?:[\'’]\\p{L}+)?|(?:efor )?mer(?:div|vid|idv|dvi)\\p{L}*)'
@@ -32,21 +32,23 @@ function parse(sentence) {
   const family = MODELS.find(x => m.model.includes(x))
   if (LOWEST.test(c)) return { scope, change: { lowest: family } }
   if (HIGHEST.test(c)) return { scope, change: { highest: family } }
-  if (chat || ALWAYS.test(c)) return { scope, change: { pinned: m, off: false } }
+  if (chat || ALWAYS.test(c)) return { scope, change: { pinned: { model: m.model, effort: m.effort }, off: false } }
   return null
 }
 
-// Splits the setting sentences off a prompt. rest: the work that is left.
+// Splits the setting sentences off the start of a prompt. rest: the work that is left.
+// Later sentences do not count: they may be quoted text that the user wants to work on.
 export function extractSettings(prompt) {
   const settings = []
-  if (prompt.length > 2000) return { settings, rest: prompt }
-  // The dot in a version number does not end a sentence.
-  const rest = prompt.replace(OPENING_COMMA, '$1').replace(/(?:[^.!;,\n]|\.(?=\d))+[.!;,\n]*/g, part => {
-    const setting = parse(part.replace(/[.!;,\n]+$/, '').trim())
-    if (!setting) return part
+  let rest = prompt.trimStart().replace(OPENING_COMMA, '$1')
+  for (;;) {
+    // The dot in a version number does not end a sentence.
+    const part = /^(?:[^.!;,\n]|\.(?=\d))+(?:[.!;,\s]+|$)/.exec(rest)?.[0]
+    const setting = part && part.length < 200 && parse(part.replace(/[.!;,\s]+$/, '').trim())
+    if (!setting) break
     settings.push(setting)
-    return ''
-  }).trim()
+    rest = rest.slice(part.length)
+  }
   return { settings, rest: settings.length ? rest : prompt }
 }
 

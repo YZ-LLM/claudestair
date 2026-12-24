@@ -164,3 +164,27 @@ test('a model asked who it is learns its own name, not the one in the menu', asy
   expect(g.notes[0][0]).toMatch(/answer haiku 5\.5/)
   expect(g.notes[1]).toEqual([])
 })
+
+test('a model name that is only a topic does not route the prompt', async ($, on) => {
+  const g = setup(on, () => ({ isAnswered: true, text: JSON.stringify({ requested: 'none', model: 'sonnet', effort: 'low', reason: 'demo' }), usage }))
+  await send($, 'write a haiku about the sea')
+  await step($)
+  expect(g.requests[0].schema.properties.requested.enum).toEqual(['haiku', 'none'])
+  expect(g.steps).toEqual([{ model: 'sonnet', effort: 'low' }])
+})
+
+test('an unclear mention that the classifier takes as a request wins over the limit', async ($, on) => {
+  const g = setup(on, () => ({ isAnswered: true, text: JSON.stringify({ requested: 'fable', model: 'opus', effort: 'high', reason: 'demo' }), usage }))
+  await send($, 'I would like fable on this one')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'fable', effort: 'high' }])
+})
+
+test('a quoted setting sentence changes nothing', async ($, on) => {
+  const g = setup(on, () => choice('haiku', 'low'))
+  await send($, 'document these lines:\nalways use opus in all chats')
+  await send($, 'hello')
+  await step($)
+  expect(g.lines.filter(x => x.startsWith('Setting'))).toEqual([])
+  expect(g.steps).toEqual([{ model: 'haiku', effort: 'low' }])
+})

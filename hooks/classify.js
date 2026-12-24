@@ -19,28 +19,60 @@ const END = "(?![\\p{L}\\p{N}-])"
 // Matches "fable", "fable 5.2", "claude-opus-5-5 max" and Turkish suffixes such as "fable'a".
 const NAME = new RegExp(
   `(?<![\\p{L}\\p{N}])(${MODELS.join('|')})(?:[ -]?(\\d(?:[.-]\\d)?)(?![\\d.,]*\\d))?(?:['’]?\\p{L}{1,3}(?![\\p{L}\\p{N}]))?(?:[ ,]+(?:ile +)?(${EFFORT_PATTERN})${END})?`, 'giu')
-const EFFORT_ONLY = new RegExp(`(?<![\\p{L}\\p{N}])(?:(${EFFORT_PATTERN}) +(?:efor|effort)|(?:efor|effort)\\p{L}* *[:=]? *(${EFFORT_PATTERN})${END})`, 'iu')
+// Next to a requested model "effort: high" counts too. On its own it may be a line of code.
+const EFFORT_NEAR_MODEL = new RegExp(`(?<![\\p{L}\\p{N}])(?:(${EFFORT_PATTERN}) +(?:efor|effort)|(?:efor|effort)\\p{L}* *[:=]? *(${EFFORT_PATTERN})${END})`, 'iu')
+const EFFORT_ALONE = new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:with|at|use|using) (${EFFORT_PATTERN}) effort|(${EFFORT_PATTERN}) efor(?:la|da| ile))(?!\\p{L})`, 'iu')
 // "don't use opus" and "opus kullanma" name a model without asking for it.
 const UNWANTED_BEFORE = /(?:(?:don['’]?t|do not|never) (?:use|ask|pick)|without|not|except|instead of|rather than|avoid)\s+(?:the\s+)?(?:claude[ -])?$/iu
 const UNWANTED_AFTER = /^\s*(?:\p{L}+\s+)?(?:kullanma|sorma|olmasın|değil|hariç|olmadan|yerine)(?!\p{L})/iu
 
-// Finds the models and effort levels a prompt asks for. Names inside code blocks do not count.
+// Haiku, sonnet, opus and fable are also ordinary words, and model names appear in code.
+// Only these forms are taken as a request at once. The classifier judges every other mention.
+const NAME_ALONE_BEFORE = /(?:^|\n)\s*(?:claude[ -])?$/iu
+const NAME_ALONE_AFTER = /^\s*(?:$|[:,.!\n])/u
+const ASK_BEFORE = /(?<!\p{L})(?:ask|let)\s+(?:claude[ -])?$/iu
+const USE_BEFORE = /(?:^|[\n.!,;:]\s*)(?:please\s+)?use\s+(?:claude[ -])?$/iu
+const USE_AFTER = /^\s*(?:$|[:,.!\n]|(?:to|at|for this|for it|here|now)(?!\p{L}))/iu
+const ASK_AFTER = /^\s*(?:modeli(?:ne)?\s+)?(?:y?[ea]\s+)?(?:sor|sorar mısın|sormak|soralım|sorsana|kullan(?=\s*(?:$|[.,:!\n]))|(?:yap|çöz|cevapla|yanıtla|bak|düşün|incele|yaz)s[ıiuü]n|ile (?:yap|çöz|cevapla|yanıtla|incele|düzelt|yaz))(?!\p{L})/iu
+
+function isRequest(before, after) {
+  return (NAME_ALONE_BEFORE.test(before) && NAME_ALONE_AFTER.test(after))
+    || ASK_BEFORE.test(before)
+    || (USE_BEFORE.test(before) && USE_AFTER.test(after))
+    || ASK_AFTER.test(after)
+}
+
+const effortIn = (pattern, text) => {
+  const m = pattern.exec(text)
+  return m ? EFFORT_NAMES[(m[1] ?? m[2]).toLowerCase()] : undefined
+}
+
+// Finds the models and effort levels a prompt names. Names inside code and pasted text do not count.
+// certain: the wording asks for the model. Otherwise it may be only a topic.
 export function findNames(prompt) {
-  const text = prompt.replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/<pasted_content[\s\S]*?<\/pasted_content[^>]*>/g, ' ')
+  const text = prompt
+    .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .replace(/<pasted_content[\s\S]*?<\/pasted_content[^>]*>/g, ' ')
   const found = new Map()
   for (const m of text.matchAll(NAME)) {
-    if (UNWANTED_AFTER.test(text.slice(m.index + m[0].length)) || UNWANTED_BEFORE.test(text.slice(0, m.index))) continue
+    const before = text.slice(0, m.index), after = text.slice(m.index + m[0].length)
+    if (UNWANTED_AFTER.test(after) || UNWANTED_BEFORE.test(before)) continue
     const family = m[1].toLowerCase()
     const version = m[2]?.replace('-', '.')
     const model = VERSIONS[family].includes(version) ? `claude-${family}-${version.replace('.', '-')}` : family
     const effort = EFFORT_NAMES[m[3]?.toLowerCase()]
+    const certain = Boolean(effort) || isRequest(before, after)
     const previous = found.get(family)
     // If a model is named twice, the more specific mention wins.
-    found.set(family, { model: model === family && previous ? previous.model : model, effort: effort ?? previous?.effort })
+    found.set(family, {
+      model: model === family && previous ? previous.model : model,
+      effort: effort ?? previous?.effort,
+      certain: certain || Boolean(previous?.certain),
+    })
   }
-  const e = EFFORT_ONLY.exec(text)
-  const global = e ? EFFORT_NAMES[(e[1] ?? e[2]).toLowerCase()] : undefined
-  return { models: [...found.values()].map(x => ({ model: x.model, effort: x.effort ?? global })), effort: global }
+  const near = effortIn(EFFORT_NEAR_MODEL, text)
+  return { models: [...found.values()].map(x => ({ ...x, effort: x.effort ?? near })), effort: effortIn(EFFORT_ALONE, text) }
 }
 
 // Where a bare name goes, by minimum Claude Code version.
@@ -79,15 +111,16 @@ export function allowedModels(highest, lowest = 'haiku') {
   return MODELS.slice(MODELS.indexOf(lowest), MODELS.indexOf(highest) + 1)
 }
 
-export function schema(models) {
+export function schema(models, named = []) {
   return {
     type: 'object',
     properties: {
+      ...(named.length ? { requested: { type: 'string', enum: [...named, 'none'] } } : {}),
       model: { type: 'string', enum: models },
       effort: { type: 'string', enum: EFFORTS },
       reason: { type: 'string' },
     },
-    required: ['model', 'effort', 'reason'],
+    required: [...(named.length ? ['requested'] : []), 'model', 'effort', 'reason'],
     additionalProperties: false,
   }
 }
@@ -99,7 +132,6 @@ export function instructions(models, named = []) {
     '',
     'Models, cheapest first:',
     ...models.filter(m => MODEL_GUIDE[m]).map(m => `- ${m}: ${MODEL_GUIDE[m]}`),
-    ...(named.length ? [`The prompt mentions these models by name: ${named.join(', ')}. If the user wants one of them to do the work, pick exactly that one. If they are only a topic, ignore them.`] : []),
     '',
     'Effort, how much thinking is needed:',
     '- low: the answer or the steps are obvious',
@@ -108,11 +140,17 @@ export function instructions(models, named = []) {
     '- xhigh: long, multi-stage work that needs planning and checking',
     '- max: almost never; only when correctness matters far more than time and cost',
     '',
+    ...(named.length ? [
+      `The prompt contains these names: ${named.join(', ')}. Set "requested" to the one that the user tells to do the work of this prompt.`,
+      'Set "requested" to "none" if the name is only a topic, a poem or a story, a value in code or settings, or a model that is being discussed or compared.',
+      'Pick "model" and "effort" for the work itself in either case.',
+      '',
+    ] : []),
     'Judge the work the prompt causes, not its length: "fix the race condition" is short and hard.',
     'A short reply such as "yes", "devam et" or "do it" approves the work described in the conversation, so judge that work.',
     'If you hesitate between two neighbours, take the higher one.',
     '',
-    `Reply with JSON only: {"model": ${models.map(m => `"${m}"`).join(' | ')}, "effort": ${EFFORTS.map(e => `"${e}"`).join(' | ')}, "reason": "at most 8 words, in the language of the prompt"}`,
+    `Reply with JSON only: {${named.length ? `"requested": ${[...named, 'none'].map(m => `"${m}"`).join(' | ')}, ` : ''}"model": ${models.map(m => `"${m}"`).join(' | ')}, "effort": ${EFFORTS.map(e => `"${e}"`).join(' | ')}, "reason": "at most 8 words, in the language of the prompt"}`,
   ].join('\n')
 }
 
@@ -148,5 +186,5 @@ export function parse(text, models) {
     return null
   }
   if (!models.includes(answer.model) || !EFFORTS.includes(answer.effort)) return null
-  return { model: answer.model, effort: answer.effort, reason: String(answer.reason ?? '').slice(0, 120) }
+  return { model: answer.model, effort: answer.effort, reason: String(answer.reason ?? '').slice(0, 120), requested: answer.requested }
 }
