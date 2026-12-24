@@ -1,7 +1,9 @@
 const u = (user, assistant) => [{ role: 'user', text: user }, { role: 'assistant', text: assistant }]
 
 // [prompt, lowest level, highest level, lowest effort, highest effort, conversation]
-// Claude wrote these ranges before it saw any result. None of the prompts was used to tune the guide.
+// Claude wrote these ranges before it saw any result. 
+// Since 0.9.2 the guide names money, customer data and bugs that happen only sometimes, because two
+// of these prompts went too low. So those two no longer count as unseen.
 export const ROUTING = [
   ['good morning', 1, 1, 'low', 'low'],
   ['kaç gün kaldı yılbaşına, bugün 24 aralık', 1, 1, 'low', 'low'],

@@ -4,7 +4,8 @@
 //   node eval/run.mjs rules <cheapest model> [repeats]       are rules such as "only use X and Y" understood?
 //   node eval/run.mjs projects <model,model,...> [task ...]  real bugs in a large project; models cheapest first
 // Runs `claude -p --safe-mode`, so installed plugins do not take part. It uses your own Claude usage.
-// `projects` also needs git and Python 3.12 or later.
+// `projects` also needs git and Python 3.12 or later. If your settings refuse the permission mode
+// acceptEdits, set PERMISSION_MODE to one that may edit files.
 import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,15 +25,15 @@ const MAX_USD_PER_TASK = '3'
 
 function claude({ model, effort, prompt, system, tools = '', cwd = EMPTY, env = {} }) {
   const args = ['-p', '--safe-mode', '--no-session-persistence', '--output-format', 'json', '--model', model, '--effort', effort, '--tools', tools]
-  if (tools) args.push('--permission-mode', 'acceptEdits', '--max-budget-usd', MAX_USD_PER_TASK)
+  if (tools) args.push('--permission-mode', process.env.PERMISSION_MODE ?? 'acceptEdits', '--max-budget-usd', MAX_USD_PER_TASK)
   if (system) args.push('--system-prompt', system)
   return new Promise(done => {
     const child = execFile('claude', args, { cwd, timeout: 1800000, maxBuffer: 1 << 26, env: { ...process.env, ...env } }, (error, out) => {
       try {
         const j = JSON.parse(out)
-        done({ text: j.result ?? '', error: j.is_error ? String(j.result ?? j.subtype) : null, ms: j.duration_ms, turns: j.num_turns, usd: j.total_cost_usd ?? 0, models: Object.keys(j.modelUsage ?? {}) })
+        done({ text: j.result ?? '', error: j.is_error ? String(j.result ?? j.subtype) : null, ms: j.duration_ms, turns: j.num_turns, usd: j.total_cost_usd ?? 0, models: Object.keys(j.modelUsage ?? {}), denied: (j.permission_denials ?? []).map(x => x.tool_name).filter(x => x === 'Edit' || x === 'Write') })
       } catch {
-        done({ text: '', error: String(error ?? out).slice(0, 300), ms: null, usd: 0, models: [] })
+        done({ text: '', error: String(error ?? out).slice(0, 300), ms: null, usd: 0, models: [], denied: [] })
       }
     })
     child.stdin.end(prompt)
@@ -161,6 +162,7 @@ async function projects(list, ...only) {
     const dir = writeProject(env, j.task)
     // No shell: the model can only read, search and edit files.
     const r = await claude({ model: j.model, effort: j.effort, prompt: j.task.prompt, tools: 'Read,Edit,Write,Glob,Grep', cwd: dir })
+    if (r.denied.length) throw new Error(`${j.task.name}: ${r.denied.join(', ')} was denied, so this run says nothing about the model`)
     const t = await check(env, j.task, dir)
     rows.push({ task: j.task.name, arms: j.arms, step: j.key, dir, ...t, error: r.error, usd: r.usd, ms: r.ms, turns: r.turns, models: r.models, text: r.text })
     save('projects', rows)

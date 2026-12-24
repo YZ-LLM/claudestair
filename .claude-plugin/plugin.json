@@ -1,6 +1,6 @@
 {
   "name": "claudestair",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Sends each prompt to the smallest Claude model and lowest effort level that can handle it",
   "author": {
     "name": "veli"

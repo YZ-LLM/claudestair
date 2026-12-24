@@ -94,7 +94,7 @@ async function choose($, e, text, settings, isTyped, language) {
   let choice = null
   if (lines.length || !(wanted ?? (unclear.length ? null : withEffort(settings.active.pinned)))?.effort) {
     try {
-      choice = await classify($, e, text, { named: unclear.map(x => x.model), lines, language, isTyped })
+      choice = await classify($, e, text, { named: unclear.map(x => x.model), lines, language, isTyped, isLarge: /ultracode|workflow/i.test(text) })
     } catch {
       // The prompt must go through anyway.
       problem = 'error'
