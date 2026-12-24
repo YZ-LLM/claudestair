@@ -5,7 +5,8 @@ import { LEVEL_COUNT, instructions, parse, request, schema } from './classify.js
 import { findNames, linesOf, mayHaveRule } from './names.js'
 import { changeFor, rungFor, stairFor } from './stair.js'
 
-const TIMEOUT_MS = 8000
+// A second attempt gets more time.
+const TIMEOUTS_MS = [8000, 12000]
 const ASKS_IDENTITY = /modelsin|(?:hangi|ne|kaç|which|what)\s+(?:\p{L}+\s+)?(?:model|sürüm|version)|(?:sen kimsin|who are you)/iu
 
 // Prompts the user wrote. Messages of other sessions, schedules and channels are not among them.
@@ -40,18 +41,33 @@ async function readCatalog($) {
   return catalog
 }
 
+// Why the last classification failed: "slow", "limit", "error" or "unreadable".
+let problem = null
+
 async function classify($, e, text, options) {
   const messages = await $.session.messages()
+  for (const timeoutMs of TIMEOUTS_MS) {
+    const choice = await classifyOnce($, e, text, messages, timeoutMs, options)
+    if (choice) return choice
+    if (problem === 'limit') return null
+  }
+  return null
+}
+
+async function classifyOnce($, e, text, messages, timeoutMs, options) {
   const answer = await $.model.complete({
     model: catalog.rungs[0].model,
     system: instructions(options),
     prompt: request(text, messages, lastChoice, e.attachments?.length ?? 0),
     schema: schema(options.named, options.lines),
     effort: 'low',
-    maxTokens: 300,
-    timeoutMs: TIMEOUT_MS,
+    // Far more than the answer needs, in case a future model always thinks first.
+    maxTokens: 2000,
+    timeoutMs,
   })
-  return answer.isAnswered ? parse(answer.text) : null
+  const choice = answer.isAnswered ? parse(answer.text) : null
+  if (!choice) problem = answer.reason === 'aborted' ? 'slow' : answer.error === 'rate_limit' ? 'limit' : answer.reason === 'api-error' ? 'error' : 'unreadable'
+  return choice
 }
 
 // A pinned model may have been retired since. Then the prompt is routed as usual.
@@ -80,7 +96,8 @@ async function choose($, e, text, settings, isTyped, language) {
     try {
       choice = await classify($, e, text, { named: unclear.map(x => x.model), lines, language, isTyped })
     } catch {
-      // The classifier could not be reached. The prompt must go through anyway.
+      // The prompt must go through anyway.
+      problem = 'error'
     }
   }
   const spoken = isTyped && choice?.language ? choice.language : language
@@ -200,7 +217,7 @@ export function register(on) {
     }
     if (!catalog) {
       pending.set(e.text, null)
-      $.ui.log(textsFor(language).failed)
+      $.ui.log(textsFor(language).failed('models'))
       return next(event)
     }
     const chosen = await choose($, e, rest, current, isTyped, language)
@@ -222,7 +239,7 @@ export function register(on) {
       lastChoice = choice
       $.ui.log(row)
     } else {
-      $.ui.log(texts.failed)
+      $.ui.log(texts.failed(problem))
     }
     if (choice?.isNamed) {
       // Otherwise the model may read "ask <model>" as a task and hand it to a subagent.

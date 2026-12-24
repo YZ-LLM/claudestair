@@ -131,7 +131,7 @@ You do not have to use these exact words. The classifier understands other wordi
 ## Good to know
 
 - **The model menu no longer decides.** While routing is on, the menu only applies to slash commands and subagents, which are not routed.
-- **If the classifier fails** or needs more than 8 seconds, the prompt goes to the session's own model.
+- **If the classifier fails** or is too slow, claudestair tries once more. Then the prompt goes to the session's own model, and the line says why.
 - **The version may differ.** Without a version number, a prompt goes to the newest one your Claude Code supports. If another version answers than the line said, a second line says `Answered by: ...`.
 - **The first prompt takes longer.** Right after the install claudestair has to learn the models, which takes some seconds.
 - **Ultracode stays as you set it.** claudestair only picks the model and effort of the main conversation. The agents of a workflow use the model from the menu.

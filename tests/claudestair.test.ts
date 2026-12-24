@@ -355,3 +355,15 @@ test('a request to one model does not become a lasting rule', async ($, on) => {
   await step($)
   expect(g.lines).toEqual(['rock 5.6 · low · you asked for this model'])
 })
+
+test('a failed check is tried once more, and the line says why it failed', async ($, on) => {
+  let calls = 0
+  const g = setup(on, () => (++calls === 2 ? choice('stone', 'low') : { isAnswered: false, reason: 'aborted', usage }))
+  await send($, 'write the tests')
+  await step($)
+  await send($, 'write more tests')
+  await step($)
+  expect(g.requests).toHaveLength(4)
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }, { model: 'session-model', effort: 'medium' }])
+  expect(g.lines[1]).toBe('Could not choose (the check took too long), using the session model')
+})

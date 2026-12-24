@@ -131,7 +131,7 @@ Tam bu kelimeleri yazman gerekmez. Sınıflandırıcı başka söyleyişleri ve 
 ## Bilmende yarar var
 
 - **Artık model menüsü karar vermez.** Yönlendirme açıkken menü yalnızca slash komutları ve alt ajanlar için geçerlidir. Onlar yönlendirilmez.
-- **Sınıflandırıcı hata verirse** ya da 8 saniyeyi aşarsa prompt oturumun kendi modeline gider.
+- **Sınıflandırıcı hata verirse** ya da çok yavaş kalırsa claudestair bir kez daha dener. Olmazsa prompt oturumun kendi modeline gider. Satır nedenini söyler.
 - **Sürüm değişebilir.** Sürüm yazmazsan prompt, Claude Code'unun desteklediği en yeni sürüme gider. Satırda yazandan başka bir sürüm cevaplarsa ikinci bir satır çıkar: `Cevaplayan: ...`.
 - **İlk prompt daha uzun sürer.** Kurulumdan hemen sonra claudestair modelleri öğrenir. Bu birkaç saniye alır.
 - **Ultracode senin seçtiğin gibi kalır.** claudestair yalnızca ana sohbetin modelini ve eforunu seçer. İş akışındaki ajanlar menüdeki modeli kullanır.
