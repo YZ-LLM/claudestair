@@ -1,0 +1,14 @@
+{
+  "name": "claudestair",
+  "description": "The claudestair plugin",
+  "owner": {
+    "name": "veli"
+  },
+  "plugins": [
+    {
+      "name": "claudestair",
+      "source": "./",
+      "description": "Sends each prompt to the smallest Claude model and lowest effort level that can handle it"
+    }
+  ]
+}
