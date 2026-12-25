@@ -22,10 +22,18 @@ let turnChoice = null
 let catalog = null
 let learning = null
 
+// The terminal and the desktop app can have different versions of Claude Code, and these can run different
+// models under one name. So each version has its own entry; only the latest three are kept.
+async function storeCatalog($) {
+  const { version } = await $.session.version()
+  const { [version]: _, ...others } = (await $.store.get('catalogs')) ?? {}
+  await $.store.set('catalogs', Object.fromEntries([...Object.entries(others).slice(-2), [version, catalog]]))
+}
+
 async function learn($) {
   try {
     catalog = await learnModels($, catalog)
-    if (catalog) await $.store.set('catalog', catalog)
+    if (catalog) await storeCatalog($)
   } catch {
     // The next prompt tries again.
   } finally {
@@ -36,9 +44,8 @@ async function learn($) {
 // Waits only the first time. Later the known models are used while a fresh look runs beside.
 async function readCatalog($) {
   if (!catalog) {
-    const stored = await $.store.get('catalog')
-    // Versions before 0.11.0 stored no steps.
-    catalog = stored?.steps ? stored : null
+    const stored = (await $.store.get('catalogs')) ?? {}
+    catalog = stored[(await $.session.version()).version] ?? null
   }
   if (isStale(catalog, await $.clock.now())) learning ??= learn($)
   if (!catalog) await learning
