@@ -84,6 +84,7 @@ No model name is written in this plugin. It learns them on its own:
 - Once a day it reads the list of current Claude models and their prices.
 - When something changed, it asks each kind of model for one word. That shows what your account can use.
 - It sorts them by price and spreads the four difficulty levels over them.
+- An older version gets a step only if it costs less than every newer version of its kind. Otherwise the newer one does the same work for the same price or less, so the older one is never picked on its own. You can still ask for it by name.
 
 So a new model gets its place by itself, and a retired one disappears. If the lists cannot be read, claudestair keeps using what it learned last.
 

@@ -88,6 +88,29 @@ async function probeLine($, line, models, prices) {
   return null
 }
 
+const versionOf = name => (/(\d+(?:\.\d+)?)$/.exec(name)?.[1] ?? '0').split('.').map(Number)
+export function isUpTo(name, limit) {
+  const [a, b] = [versionOf(name), versionOf(limit)]
+  return a[0] < b[0] || (a[0] === b[0] && (a[1] ?? 0) <= (b[1] ?? 0))
+}
+
+// Older versions that are cheaper than every newer one of their line. The others are never worth
+// choosing: a newer version does the same work at least as well for the same price or less.
+export function cheaperOlder(newest, models, prices) {
+  const older = models
+    .filter(m => m.line === newest.line && !isUpTo(newest.name, m.name) && prices.has(m.name))
+    .sort((a, b) => (isUpTo(a.name, b.name) ? 1 : -1))
+  const found = []
+  let lowest = newest.price
+  for (const m of older) {
+    const { price } = prices.get(m.name)
+    if (price >= lowest) continue
+    lowest = price
+    found.push(m)
+  }
+  return found
+}
+
 // Cheapest first. Two lines at one price are the same step.
 export const sortRungs = rungs => [...rungs]
   .sort((a, b) => a.price - b.price)
@@ -96,7 +119,8 @@ export const sortRungs = rungs => [...rungs]
 export const isStale = (catalog, now) => !catalog || now - catalog.checkedAt > DAY_MS
 
 // Returns the old catalog if nothing new could be learned, and null if nothing is known at all.
-// models: every version of the lines that this account can use. rungs: the steps of the stair.
+// models: every version of the lines that this account can use. lines: the newest one of each line.
+// steps: the lines and cheaper older versions. rungs: the steps that differ in price.
 export async function learnModels($, old) {
   const now = await $.clock.now()
   const prices = await readPrices($)
@@ -108,12 +132,19 @@ export async function learnModels($, old) {
   const seen = [(await $.session.version()).version, ...models.map(m => m.id)].join(' ')
   const known = old?.seen === seen ? old.lines : []
   const lines = [...known]
+  const older = old?.seen === seen ? old.steps.filter(s => !known.some(x => x.model === s.model)) : []
   for (const line of new Set(models.map(m => m.line))) {
     if (known.some(x => x.line === line)) continue
     const rung = await probeLine($, line, models, prices)
-    if (rung) lines.push(rung)
+    if (!rung) continue
+    lines.push(rung)
+    for (const m of cheaperOlder(rung, models, prices)) {
+      const step = await probe($, m.id, models, prices)
+      if (step?.name === m.name) older.push({ line, ...step })
+    }
   }
   if (!lines.length) return old
   lines.sort((a, b) => a.price - b.price)
-  return { models: models.filter(m => lines.some(x => x.line === m.line)), lines, rungs: sortRungs(lines), seen, checkedAt: now }
+  const steps = [...lines, ...older]
+  return { models: models.filter(m => lines.some(x => x.line === m.line)), lines, steps, rungs: sortRungs(steps), seen, checkedAt: now }
 }

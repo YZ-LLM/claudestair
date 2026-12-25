@@ -35,7 +35,11 @@ async function learn($) {
 
 // Waits only the first time. Later the known models are used while a fresh look runs beside.
 async function readCatalog($) {
-  catalog ??= (await $.store.get('catalog')) ?? null
+  if (!catalog) {
+    const stored = await $.store.get('catalog')
+    // Versions before 0.11.0 stored no steps.
+    catalog = stored?.steps ? stored : null
+  }
   if (isStale(catalog, await $.clock.now())) learning ??= learn($)
   if (!catalog) await learning
   return catalog
@@ -122,7 +126,7 @@ async function choose($, e, text, settings, isTyped, language) {
   } else if (choice?.code && !setting.code && !rule) {
     return { choice: null, language: spoken, rule: null, isCode: true }
   } else if (choice) {
-    result = { model: rungFor(choice.level, LEVEL_COUNT, catalog.lines, setting).model, effort: names.effort ?? choice.effort, reason: choice.reason }
+    result = { model: rungFor(choice, LEVEL_COUNT, catalog, setting).model, effort: names.effort ?? choice.effort, reason: choice.reason }
   }
   if (result) result.level = choice?.level
   return { choice: result, language: spoken, rule: rule?.scope === 'prompt' ? null : rule }
@@ -182,7 +186,7 @@ export function register(on) {
     const texts = textsFor(await $.store.get('language'))
     const last = lastChoice && catalog ? line(lastChoice, texts).row : null
     return {
-      text: texts.status({ off: active.off, code: active.code, steps: catalog && stairFor(catalog.lines, active).map(x => x.name).join(', '), pinned: active.pinned?.model, last }),
+      text: texts.status({ off: active.off, code: active.code, steps: catalog && stairFor(catalog.steps, active).map(x => x.name).join(', '), pinned: active.pinned?.model, last }),
       isTextDisplayOnly: true,
     }
   })
@@ -212,7 +216,7 @@ export function register(on) {
         : 'Confirm it in one short sentence in the language of the user. Do not use tools.'
       event = { ...e, context: [...(e.context ?? []), `The claudestair plugin already applied this model routing setting: ${summary}. ${note}`] }
       if (!rest) {
-        pending.set(e.text, catalog ? { model: stairFor(catalog.lines, (await readSettings($)).active)[0].model, effort: 'low', reason: texts.confirmed } : null)
+        pending.set(e.text, catalog ? { model: stairFor(catalog.steps, (await readSettings($)).active)[0].model, effort: 'low', reason: texts.confirmed } : null)
         return next(event)
       }
     }

@@ -84,6 +84,7 @@ Bu eklentinin içinde hiçbir model adı yazmaz. Adları kendisi öğrenir:
 - Günde bir kez güncel Claude modellerinin ve fiyatlarının listesini okur.
 - Bir şey değiştiyse her model türüne tek kelimelik bir soru sorar. Hesabının neleri kullanabildiği böyle anlaşılır.
 - Modelleri fiyata göre sıralar. Dört zorluk seviyesini bu sıraya dağıtır.
+- Eski bir sürüm yalnızca kendi türünün bütün yeni sürümlerinden ucuzsa basamak olur. Değilse yeni sürüm aynı işi aynı fiyata ya da daha ucuza yapar. Bu yüzden eskisi kendiliğinden seçilmez. Adıyla yine isteyebilirsin.
 
 Böylece yeni bir model kendi yerini bulur, kaldırılan model listeden düşer. Listeler okunamazsa claudestair son öğrendikleriyle devam eder.
 

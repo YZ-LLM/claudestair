@@ -6,11 +6,11 @@ const usage = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, c
 // The newest version of each line, as the API reports it
 const VERSION = { pebble: '5-5', stone: '5-6', rock: '5-6', mountain: '5-2' }
 const MODELS = ['rock-5-6', 'mountain-5-2', 'stone-5-6', 'pebble-5-5', 'rock-5-5']
-const PRICES = { mountain: 40, stone: 10, pebble: 0.5, rock: 20 }
+const PRICES = { mountain: 40, stone: 10, pebble: 0.5, rock: 20, 'rock-4-9': 15, 'rock-4-8': 18 }
 
 const titled = id => 'Claude ' + id[0].toUpperCase() + id.slice(1).replace('-', ' ').replace('-', '.')
 const modelList = ids => JSON.stringify({ data: ids.map((id, i) => ({ id: `claude-${id}`, display_name: titled(id), line: id.split('-')[0], lifecycle: 'active', created_at: `2030-01-${28 - i}` })) })
-const priceList = ids => ids.map(id => `| ${titled(id)} | $0.1 / MTok | $${PRICES[id.split('-')[0]] ?? 80} / MTok |`).join('\n')
+const priceList = ids => ids.map(id => `| ${titled(id)} | $0.1 / MTok | $${PRICES[id] ?? PRICES[id.split('-')[0]] ?? 80} / MTok |`).join('\n')
 const ok = text => ({ value: { status: 200, ok: true, headers: {}, text } })
 const down = { value: { status: 503, ok: false, headers: {}, text: '' } }
 
@@ -386,4 +386,17 @@ test('coding work that sounds like a rule changes no setting', async ($, on) => 
   await send($, 'the api must never return pebble as default model, fix the config')
   await step($)
   expect(g.lines).toEqual(['Coding work, your own model from the menu does it'])
+})
+
+test('an older version becomes a step only if it is cheaper than every newer one', async ($, on) => {
+  const g = setup(on, e => choice('rock', e.prompt.includes('hard') ? 'high' : 'medium'), { models: [...MODELS, 'rock-4-9', 'rock-4-8'] })
+  await send($, 'some analysis')
+  await step($)
+  await send($, 'hard analysis')
+  await step($)
+  const status = await $.command.run({ command: 'claudestair', args: '' })
+  expect(status.text).toMatch(/Models: pebble 5\.5, stone 5\.6, rock 4\.9, rock 5\.6, mountain 5\.2\./)
+  expect(g.lines[0]).toBe('rock 4.9 · medium · demo')
+  expect(g.steps).toEqual([{ model: 'claude-rock-4-9', effort: 'medium' }, { model: 'rock', effort: 'high' }])
+  expect(g.probes).toHaveLength(5)
 })

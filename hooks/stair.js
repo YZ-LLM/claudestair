@@ -1,27 +1,26 @@
-import { sortRungs } from './catalog.js'
-
-const versionOf = name => (/(\d+(?:\.\d+)?)$/.exec(name)?.[1] ?? '0').split('.').map(Number)
-const isUpTo = (name, limit) => {
-  const [a, b] = [versionOf(name), versionOf(limit)]
-  return a[0] < b[0] || (a[0] === b[0] && (a[1] ?? 0) <= (b[1] ?? 0))
-}
+import { isUpTo, sortRungs } from './catalog.js'
 
 // excluded: [{ line, upTo }]. With upTo, a newer version of the line is welcome.
 const isExcluded = (rung, excluded) => (excluded ?? []).some(x => x.line === rung.line && (!x.upTo || isUpTo(rung.name, x.upTo)))
 
 // The steps that the settings allow, cheapest first. Settings that rule out everything are ignored.
-export function stairFor(lines, { lowest, highest, excluded } = {}) {
-  const priceOf = line => lines.find(x => x.line === line)?.price
-  const steps = sortRungs(lines.filter(x => !isExcluded(x, excluded) && !(x.price < priceOf(lowest)) && !(x.price > priceOf(highest))))
-  return steps.length ? steps : sortRungs(lines)
+export function stairFor(steps, { lowest, highest, excluded } = {}) {
+  const pricesOf = line => steps.filter(x => x.line === line).map(x => x.price)
+  const [low, high] = [pricesOf(lowest), pricesOf(highest)]
+  const allowed = sortRungs(steps.filter(x => !isExcluded(x, excluded)
+    && (!low.length || x.price >= Math.min(...low))
+    && (!high.length || x.price <= Math.max(...high))))
+  return allowed.length ? allowed : sortRungs(steps)
 }
 
-// Spreads the difficulty levels evenly over all steps. If the step is not allowed, the next higher one is
-// taken, or the highest allowed one.
-export function rungFor(level, levelCount, lines, setting) {
+// Spreads the difficulty levels evenly over the lines. If the line has a cheaper older version, that one
+// does the work that needs little thinking. If the step is not allowed, the next higher one is taken,
+// or the highest allowed one.
+export function rungFor({ level, effort }, levelCount, { lines, steps }, setting) {
   const all = sortRungs(lines)
-  const target = all[Math.round((level - 1) * (all.length - 1) / (levelCount - 1))]
-  const allowed = stairFor(lines, setting)
+  const newest = all[Math.round((level - 1) * (all.length - 1) / (levelCount - 1))]
+  const target = ['low', 'medium'].includes(effort) ? sortRungs(steps.filter(x => x.line === newest.line))[0] : newest
+  const allowed = stairFor(steps, setting)
   return allowed.find(x => x.price >= target.price) ?? allowed.at(-1)
 }
 
