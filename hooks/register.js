@@ -165,8 +165,8 @@ async function choose($, e, text, settings, isTyped, language) {
   } else if (choice) {
     const permitted = (await withPermission($, setting)).setting
     const effort = names.effort ?? choice.effort
-    const target = rungFor(choice, LEVEL_COUNT, catalog, permitted)
-    const step = leastUse(target, effort, catalog.steps, permitted, await cachedNow($))
+    const target = rungFor(choice.level, LEVEL_COUNT, catalog.lines, permitted)
+    const step = leastUse(target, effort, catalog.lines, permitted, await cachedNow($))
     result = { model: step.model, effort, reason: step === target ? choice.reason : texts.kept }
   }
   if (result) result.level = choice?.level
@@ -228,7 +228,7 @@ export function register(on) {
     const permission = catalog && await withPermission($, active)
     const last = lastChoice && catalog ? line(lastChoice, texts).row : null
     return {
-      text: texts.status({ off: active.off, code: active.code, steps: catalog && stairFor(catalog.steps, permission.setting).map(x => x.name).join(', '), waiting: permission?.waiting ? texts.needsPermission(permission.waiting) : '', pinned: active.pinned?.model, last }),
+      text: texts.status({ off: active.off, code: active.code, steps: catalog && stairFor(catalog.lines, permission.setting).map(x => x.name).join(', '), waiting: permission?.waiting ? texts.needsPermission(permission.waiting) : '', pinned: active.pinned?.model, last }),
       isTextDisplayOnly: true,
     }
   })
@@ -258,7 +258,7 @@ export function register(on) {
         : 'Confirm it in one short sentence in the language of the user. Do not use tools.'
       event = { ...e, context: [...(e.context ?? []), `The claudestair plugin already applied this model routing setting: ${summary}. ${note}`] }
       if (!rest) {
-        pending.set(e.text, catalog ? { model: stairFor(catalog.steps, (await readSettings($)).active)[0].model, effort: 'low', reason: texts.confirmed } : null)
+        pending.set(e.text, catalog ? { model: stairFor(catalog.lines, (await readSettings($)).active)[0].model, effort: 'low', reason: texts.confirmed } : null)
         return next(event)
       }
     }

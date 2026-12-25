@@ -17,13 +17,10 @@ export function needsPermission({ lines, isPlan, isTopMissing }, { isTrusted, ex
 export const isStrongest = (model, lines) => model.toLowerCase().includes(strongest(lines))
 
 // The steps that the settings allow, cheapest first. Settings that rule out everything are ignored.
-export function stairFor(steps, { lowest, highest, excluded } = {}) {
-  const pricesOf = line => steps.filter(x => x.line === line).map(x => x.price)
-  const [low, high] = [pricesOf(lowest), pricesOf(highest)]
-  const allowed = sortRungs(steps.filter(x => !isExcluded(x, excluded)
-    && (!low.length || x.price >= Math.min(...low))
-    && (!high.length || x.price <= Math.max(...high))))
-  return allowed.length ? allowed : sortRungs(steps)
+export function stairFor(lines, { lowest, highest, excluded } = {}) {
+  const priceOf = line => lines.find(x => x.line === line)?.price
+  const allowed = sortRungs(lines.filter(x => !isExcluded(x, excluded) && !(x.price < priceOf(lowest)) && !(x.price > priceOf(highest))))
+  return allowed.length ? allowed : sortRungs(lines)
 }
 
 // Guesses for one prompt: how many requests it takes and how many tokens the model writes.
@@ -39,22 +36,20 @@ function useOf(step, effort, context, cached) {
 // A model that has not seen the chat yet must first read all of it, and that can use more of the limit than
 // the smaller model saves. So a stronger model that already knows the chat is kept if that uses less.
 // The strongest line is never kept for this reason, because plans limit it separately.
-export function leastUse(target, effort, steps, setting, { context, cachedFor }) {
-  const top = Math.max(...steps.map(x => x.price))
+export function leastUse(target, effort, lines, setting, { context, cachedFor }) {
+  const top = Math.max(...lines.map(x => x.price))
   const use = x => useOf(x, effort, context, cachedFor(x.name))
-  return stairFor(steps, setting)
+  return stairFor(lines, setting)
     .filter(x => x.price > target.price && x.price < top)
     .reduce((best, x) => (use(x) < use(best) ? x : best), target)
 }
 
-// Spreads the difficulty levels evenly over the lines. If the line has a cheaper older version, that one
-// does the work that needs little thinking. If the step is not allowed, the next higher one is taken,
-// or the highest allowed one.
-export function rungFor({ level, effort }, levelCount, { lines, steps }, setting) {
+// Spreads the difficulty levels evenly over all lines. If the step is not allowed, the next higher one is
+// taken, or the highest allowed one.
+export function rungFor(level, levelCount, lines, setting) {
   const all = sortRungs(lines)
-  const newest = all[Math.round((level - 1) * (all.length - 1) / (levelCount - 1))]
-  const target = ['low', 'medium'].includes(effort) ? sortRungs(steps.filter(x => x.line === newest.line))[0] : newest
-  const allowed = stairFor(steps, setting)
+  const target = all[Math.round((level - 1) * (all.length - 1) / (levelCount - 1))]
+  const allowed = stairFor(lines, setting)
   return allowed.find(x => x.price >= target.price) ?? allowed.at(-1)
 }
 

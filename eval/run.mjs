@@ -149,7 +149,7 @@ async function projects(list, ...only) {
   const jobs = []
   for (const [i, { choice, error }] of (await pool(tasks.map(t => () => classify(rungs[0].model, t.prompt)), 4)).entries()) {
     if (!choice) throw new Error(`classifier: ${error}`)
-    const arms = { chosen: { model: rungFor(choice, LEVEL_COUNT, { lines: rungs, steps: rungs }).model, effort: choice.effort }, strong: { model: rungFor({ level: 3, effort: 'high' }, LEVEL_COUNT, { lines: rungs, steps: rungs }).model, effort: 'high' }, smallest: { model: rungs[0].model, effort: 'low' } }
+    const arms = { chosen: { model: rungFor(choice.level, LEVEL_COUNT, rungs).model, effort: choice.effort }, strong: { model: rungFor(3, LEVEL_COUNT, rungs).model, effort: 'high' }, smallest: { model: rungs[0].model, effort: 'low' } }
     const steps = new Map()
     for (const [arm, s] of Object.entries(arms)) {
       const key = `${s.model} ${s.effort}`
