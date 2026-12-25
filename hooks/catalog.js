@@ -124,6 +124,8 @@ export const isStale = (catalog, now) => !catalog || now - catalog.checkedAt > D
 export async function learnModels($, old) {
   const now = await $.clock.now()
   const prices = await readPrices($)
+  // An API key pays for every model alike.
+  const isPlan = (await $.session.authorize().catch(() => null))?.kind === 'bearer'
   let models = await readModels($)
   if (!models.length) {
     models = [...prices].filter(([, p]) => p.isOpen).map(([name]) => ({ id: `claude-${name.replace(/[ .]/g, '-')}`, line: name.split(' ')[0], name }))
@@ -132,11 +134,16 @@ export async function learnModels($, old) {
   const seen = [(await $.session.version()).version, ...models.map(m => m.id)].join(' ')
   const known = old?.seen === seen ? old.lines : []
   const lines = [...known]
+  // The most that a listed line costs that this account cannot use.
+  let missing = 0
   const older = old?.seen === seen ? old.steps.filter(s => !known.some(x => x.model === s.model)) : []
   for (const line of new Set(models.map(m => m.line))) {
     if (known.some(x => x.line === line)) continue
     const rung = await probeLine($, line, models, prices)
-    if (!rung) continue
+    if (!rung) {
+      missing = Math.max(missing, prices.get(models.find(m => m.line === line).name)?.price ?? 0)
+      continue
+    }
     lines.push(rung)
     for (const m of cheaperOlder(rung, models, prices)) {
       const step = await probe($, m.id, models, prices)
@@ -146,5 +153,5 @@ export async function learnModels($, old) {
   if (!lines.length) return old
   lines.sort((a, b) => a.price - b.price)
   const steps = [...lines, ...older]
-  return { models: models.filter(m => lines.some(x => x.line === m.line)), lines, steps, rungs: sortRungs(steps), seen, checkedAt: now }
+  return { models: models.filter(m => lines.some(x => x.line === m.line)), lines, steps, rungs: sortRungs(steps), seen, isPlan, isTopMissing: missing > lines.at(-1).price, checkedAt: now }
 }

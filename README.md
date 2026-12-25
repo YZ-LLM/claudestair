@@ -77,6 +77,14 @@ claude plugin uninstall claudestair@claudestair
 
 The effort level can be `low`, `medium`, `high`, `xhigh` or `max`.
 
+## What counts is your limit
+
+On a subscription, the usage limit matters and not the API price. Anthropic does not publish how much of the limit each model takes. claudestair uses this instead:
+
+- **The order comes from the price list.** Two independent measurements on subscriptions, [one from September](https://zenn.dev/tksfjt1024/articles/25c0ab111c277c?locale=en) and [one from November 2026](https://www.ironin.it/blog/claude-usage-limit-token-costs.html), found the same order of model kinds, although the distances differ. They covered only some versions.
+- **Switching is not free.** A model that has not seen the chat must first read all of it, which can use more of the limit than the smaller model saves. In a long chat claudestair estimates both. It keeps a stronger model that already knows the chat if that uses less, and the line says so. The estimate is rough.
+- **The strongest model waits for your permission.** Some plans bill it to paid credits instead of the limit, and a plugin cannot see that. On a subscription claudestair picks it only if you have chosen it in the menu before, or if you write `<model> may answer`. When claudestair learns the models, it does send one word to it, which can take a tiny amount of those credits.
+
 ## No update needed for new models
 
 No model name is written in this plugin. It learns them on its own:
@@ -147,7 +155,7 @@ You do not have to use these exact words. The classifier understands other wordi
 - **The version may differ.** Without a version number, a prompt goes to the newest one your Claude Code supports. If another version answers than the line said, a second line says `Answered by: ...`.
 - **The first prompt takes longer.** Right after the install claudestair has to learn the models, which takes some seconds.
 - **Ultracode stays as you set it.** claudestair only picks the model and effort of the main conversation. The agents of a workflow use the model from the menu.
-- **Switching has a cost.** Each model has its own prompt cache. In a long chat, frequent switches can eat up part of the savings. `always use <model> in this chat` avoids that.
+- **Switching has a cost.** Each model has its own prompt cache. claudestair takes that into account, but only roughly. `always use <model> in this chat` avoids that.
 
 ## Does it work?
 

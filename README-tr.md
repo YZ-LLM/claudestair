@@ -77,6 +77,14 @@ claude plugin uninstall claudestair@claudestair
 
 Efor seviyesi `low`, `medium`, `high`, `xhigh` ya da `max` olabilir.
 
+## Önemli olan kullanım limitin
+
+Abonelikte önemli olan API fiyatı değil, kullanım limitidir. Anthropic her modelin limitten ne kadar yediğini yayımlamıyor. claudestair bunun yerine şunları kullanır:
+
+- **Sıra fiyat listesinden gelir.** Aboneliklerde yapılmış iki bağımsız ölçüm model türleri için aynı sırayı buldu: [Eylül 2026](https://zenn.dev/tksfjt1024/articles/25c0ab111c277c?locale=en), [Kasım 2026](https://www.ironin.it/blog/claude-usage-limit-token-costs.html). Aradaki farklar fiyattakinden değişik çıktı. Ölçümler sürümlerin yalnızca bir kısmını kapsıyor.
+- **Model değiştirmek bedava değildir.** Sohbeti görmemiş bir model önce hepsini okumak zorundadır. Bu, küçük modelin tasarrufundan daha çok limit yiyebilir. Uzun sohbette claudestair ikisini de tahmin eder. Sohbeti zaten bilen güçlü model daha az yiyecekse onda kalır, satır da bunu söyler. Tahmin kabadır.
+- **En güçlü model iznini bekler.** Bazı planlarda limitten değil ücretli krediden düşer. Eklenti bunu göremez. claudestair abonelikte onu yalnızca daha önce menüden seçtiysen ya da `<model> gelebilir` yazarsan seçer. Modelleri öğrenirken ona da tek kelime sorar. Bu, o krediden çok küçük bir miktar yiyebilir.
+
 ## Yeni modeller için güncelleme gerekmez
 
 Bu eklentinin içinde hiçbir model adı yazmaz. Adları kendisi öğrenir:
@@ -147,7 +155,7 @@ Tam bu kelimeleri yazman gerekmez. Sınıflandırıcı başka söyleyişleri ve 
 - **Sürüm değişebilir.** Sürüm yazmazsan prompt, Claude Code'unun desteklediği en yeni sürüme gider. Satırda yazandan başka bir sürüm cevaplarsa ikinci bir satır çıkar: `Cevaplayan: ...`.
 - **İlk prompt daha uzun sürer.** Kurulumdan hemen sonra claudestair modelleri öğrenir. Bu birkaç saniye alır.
 - **Ultracode senin seçtiğin gibi kalır.** claudestair yalnızca ana sohbetin modelini ve eforunu seçer. İş akışındaki ajanlar menüdeki modeli kullanır.
-- **Model değiştirmenin bir bedeli var.** Her modelin prompt önbelleği ayrıdır. Uzun bir sohbette sık değişim tasarrufun bir kısmını götürebilir. `bu sohbette her zaman <model> kullan` bunu önler.
+- **Model değiştirmenin bir bedeli var.** Her modelin prompt önbelleği ayrıdır. claudestair bunu hesaba katar ama kabaca. `bu sohbette her zaman <model> kullan` bunu önler.
 
 ## İşe yarıyor mu?
 

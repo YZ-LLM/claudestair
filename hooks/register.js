@@ -3,7 +3,7 @@ import { textsFor } from './texts.js'
 import { isStale, learnModels, nameOf } from './catalog.js'
 import { LEVEL_COUNT, instructions, parse, request, schema } from './classify.js'
 import { findNames, linesOf, mayHaveRule } from './names.js'
-import { changeFor, rungFor, stairFor } from './stair.js'
+import { changeFor, isStrongest, leastUse, needsPermission, rungFor, stairFor } from './stair.js'
 
 // A second attempt gets more time.
 const TIMEOUTS_MS = [8000, 12000]
@@ -18,6 +18,36 @@ const pending = new Map()
 let lastChoice = null
 // The choice of the running turn.
 let turnChoice = null
+// How much of this chat each model has in its cache, by name, e.g. "name 1.2" -> { tokens, at }
+const cached = new Map()
+let context = 0
+const CACHE_MS = { plan: 55 * 60 * 1000, key: 5 * 60 * 1000 }
+
+function noteUse(name, usage, at) {
+  const tokens = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens + usage.output_tokens
+  // The chat was compacted or cleared, so the old caches are worthless.
+  if (tokens < context * 0.7) cached.clear()
+  context = tokens
+  cached.set(name, { tokens, at })
+}
+
+async function cachedNow($) {
+  const now = await $.clock.now()
+  const keep = catalog.isPlan ? CACHE_MS.plan : CACHE_MS.key
+  return { context, cachedFor: name => (now - (cached.get(name)?.at ?? -Infinity) < keep ? cached.get(name).tokens : 0) }
+}
+
+// Picking the strongest line in the menu is the agreement to use it.
+async function noteMenu($, model) {
+  if (isStrongest(model, catalog.lines) && !(await $.store.get('agreed'))) await $.store.set('agreed', true)
+}
+
+// The setting, without the strongest line as long as the user has not agreed to it.
+async function withPermission($, setting) {
+  const waiting = needsPermission(catalog, { ...setting, isTrusted: setting.isTrusted || (await $.store.get('agreed')) })
+  return { waiting, setting: waiting ? { ...setting, excluded: [...setting.excluded, { line: waiting.line }] } : setting }
+}
+
 // What is known about the models, and the running attempt to learn it.
 let catalog = null
 let learning = null
@@ -133,7 +163,11 @@ async function choose($, e, text, settings, isTyped, language) {
   } else if (choice?.code && !setting.code && !rule) {
     return { choice: null, language: spoken, rule: null, isCode: true }
   } else if (choice) {
-    result = { model: rungFor(choice, LEVEL_COUNT, catalog, setting).model, effort: names.effort ?? choice.effort, reason: choice.reason }
+    const permitted = (await withPermission($, setting)).setting
+    const effort = names.effort ?? choice.effort
+    const target = rungFor(choice, LEVEL_COUNT, catalog, permitted)
+    const step = leastUse(target, effort, catalog.steps, permitted, await cachedNow($))
+    result = { model: step.model, effort, reason: step === target ? choice.reason : texts.kept }
   }
   if (result) result.level = choice?.level
   return { choice: result, language: spoken, rule: rule?.scope === 'prompt' ? null : rule }
@@ -144,7 +178,7 @@ function line({ model, effort, reason }, texts) {
   return { name, row: `${name} · ${effort ?? texts.sessionEffort} · ${reason}` }
 }
 
-const defaults = { off: false, pinned: null, lowest: null, highest: null, excluded: [], code: false }
+const defaults = { off: false, pinned: null, lowest: null, highest: null, excluded: [], isTrusted: false, code: false }
 
 // Settings of this chat override the global ones.
 async function readSettings($) {
@@ -191,9 +225,10 @@ export function register(on) {
     }
     const { active } = await readSettings($)
     const texts = textsFor(await $.store.get('language'))
+    const permission = catalog && await withPermission($, active)
     const last = lastChoice && catalog ? line(lastChoice, texts).row : null
     return {
-      text: texts.status({ off: active.off, code: active.code, steps: catalog && stairFor(catalog.steps, active).map(x => x.name).join(', '), pinned: active.pinned?.model, last }),
+      text: texts.status({ off: active.off, code: active.code, steps: catalog && stairFor(catalog.steps, permission.setting).map(x => x.name).join(', '), waiting: permission?.waiting ? texts.needsPermission(permission.waiting) : '', pinned: active.pinned?.model, last }),
       isTextDisplayOnly: true,
     }
   })
@@ -237,6 +272,7 @@ export function register(on) {
       $.ui.log(textsFor(language).failed('models'))
       return next(event)
     }
+    await noteMenu($, await $.session.model())
     const chosen = await choose($, e, rest, current, isTyped, language)
     const { choice } = chosen
     if (chosen.language && chosen.language !== known) await $.store.set('language', chosen.language)
@@ -284,8 +320,10 @@ export function register(on) {
   on('turn.step', async function* ($, e, next) {
     // Subagents keep their own model.
     if (e.agentId !== undefined) return yield* next(e)
+    if (catalog && e.model) await noteMenu($, e.model)
     const step = turnChoice ? { ...e, model: turnChoice.model, effort: turnChoice.effort ?? e.effort } : e
     const result = yield* next(step)
+    if (catalog && result?.usage?.model) noteUse(nameOf(result.usage.model, catalog.models), result.usage, await $.clock.now())
     if (turnChoice && result?.usage?.model) {
       const actual = nameOf(result.usage.model, catalog.models)
       const known = catalog.lines.find(x => x.model === turnChoice.model)

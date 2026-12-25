@@ -38,7 +38,7 @@ function parse(sentence, catalog) {
   if (models.length !== 1) return null
   const [m] = models
   if (LOWEST.test(c)) return { scope, change: { lowest: m.line } }
-  if (HIGHEST.test(c)) return { scope, change: { highest: m.line } }
+  if (HIGHEST.test(c)) return { scope, change: changeFor({ kind: 'highest', names: [m.line] }, catalog.lines, {}) }
   // Models that appear later may join, unlike with "always".
   if (ONLY.test(c) && m.model === m.line && !m.effort) return { scope, change: changeFor({ kind: 'only', names: [m.line] }, catalog.lines, {}) }
   if (chat || ALWAYS.test(c)) return { scope, change: { pinned: { model: m.model, effort: m.effort }, off: false } }

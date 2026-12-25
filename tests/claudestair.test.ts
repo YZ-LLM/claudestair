@@ -14,8 +14,8 @@ const priceList = ids => ids.map(id => `| ${titled(id)} | $0.1 / MTok | $${PRICE
 const ok = text => ({ value: { status: 200, ok: true, headers: {}, text } })
 const down = { value: { status: 503, ok: false, headers: {}, text: '' } }
 
-function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true, hasPrices = true, answers = VERSION } = {}) {
-  const seen = { requests: [], probes: [], steps: [], notes: [], lines: [], models, answers, versions: { ...VERSION }, clock: mock.clock(on, { now: 1e12 }) }
+function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true, hasPrices = true, answers = VERSION, menu = 'mountain', context = 0 } = {}) {
+  const seen = { requests: [], probes: [], steps: [], notes: [], lines: [], menu, context, models, answers, versions: { ...VERSION }, clock: mock.clock(on, { now: 1e12 }) }
   let usd = 0
   mock.store(on, {})
   on('session.authorize', () => ({ value: { handle: 'h', kind: 'bearer' } }))
@@ -26,6 +26,7 @@ function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true,
   })
   on('session.messages', () => ({ value: [] }))
   on('session.id', () => ({ value: 's1' }))
+  on('session.model', () => ({ value: seen.menu }))
   on('ui.log', ($, e) => {
     seen.lines.push(e.text)
     return { value: undefined }
@@ -50,7 +51,7 @@ function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true,
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('turn.step', async function* ($, e) {
     seen.steps.push({ model: e.model, effort: e.effort })
-    return { turnId: e.turnId, index: e.index, answer: 'ok', toolUses: [], stopReason: 'end_turn', usage: { ...usage, model: e.model.startsWith('claude-') ? e.model : `claude-${e.model}-${answers[e.model] ?? '0'}` } }
+    return { turnId: e.turnId, index: e.index, answer: 'ok', toolUses: [], stopReason: 'end_turn', usage: { ...usage, input_tokens: seen.context, model: e.model.startsWith('claude-') ? e.model : `claude-${e.model}-${answers[e.model] ?? '0'}` } }
   })
   return seen
 }
@@ -399,4 +400,40 @@ test('an older version becomes a step only if it is cheaper than every newer one
   expect(g.lines[0]).toBe('rock 4.9 · medium · demo')
   expect(g.steps).toEqual([{ model: 'claude-rock-4-9', effort: 'medium' }, { model: 'rock', effort: 'high' }])
   expect(g.probes).toHaveLength(5)
+})
+
+test('the strongest line waits for permission until the user picked or allowed it', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('may answer') ? withRule({ kind: 'allow', names: ['mountain'] }, 'pebble') : choice('mountain', 'high')), { menu: 'stone' })
+  await send($, 'prove this')
+  await step($)
+  const status = await $.command.run({ command: 'claudestair', args: '' })
+  expect(status.text).toMatch(/mountain 5\.2 waits for your permission/)
+  await send($, 'mountain may answer')
+  await send($, 'prove this')
+  await step($)
+  expect(g.steps).toEqual([{ model: 'rock', effort: 'high' }, { model: 'mountain', effort: 'high' }])
+})
+
+test('in a long chat a stronger model that knows the chat is kept if that uses less', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('analysis') ? choice('rock', 'medium') : e.prompt.includes('summary') ? choice('stone', 'medium') : choice('pebble', 'low')), { context: 100000 })
+  await send($, 'an analysis')
+  await step($)
+  await send($, 'a summary')
+  await step($)
+  await send($, 'thanks')
+  await step($)
+  await g.clock.advance(2 * 60 * 60 * 1000)
+  await send($, 'a summary')
+  await step($)
+  expect(g.steps.map(x => x.model)).toEqual(['rock', 'rock', 'pebble', 'stone'])
+  expect(g.lines[1]).toBe('rock 5.6 · medium · switching in this long chat would use more')
+})
+
+test('in a short chat the smaller model is taken', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('analysis') ? choice('rock', 'medium') : choice('stone', 'medium')), { context: 3000 })
+  await send($, 'an analysis')
+  await step($)
+  await send($, 'a summary')
+  await step($)
+  expect(g.steps.map(x => x.model)).toEqual(['rock', 'stone'])
 })
