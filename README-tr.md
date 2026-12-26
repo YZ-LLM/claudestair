@@ -12,7 +12,7 @@ claudestair, [Claude Code](https://code.claude.com/docs) için bir mod. Terminal
 
 ```text
 > http 409 ne demek
-  küçük model · low · kısa bilgi sorusu
+  orta model · low · kısa bilgi sorusu
 
 > bu projede giriş nasıl çalışıyor, anlat
   orta model · medium · var olan kodu açıklama
@@ -38,11 +38,11 @@ Kod işleri de yönlendirilsin istersen `/claudestair code on` yaz. Bunu yalnız
 
 Küçük işler küçük modellerde çalışınca Claude kullanım limitin daha uzun yeter. claudestair bunun üzerine kuruldu:
 
-- **Alttan başlar.** Her prompt, yetmesi beklenen en küçük modele ve en düşük efora gider. Büyük modeller gerçekten gereken işlere kalır.
+- **Alttan başlar.** Her prompt, yetmesi beklenen en alt basamağa ve en düşük efora gider. En küçük model bunun dışındadır, [aşağıya](#nasıl-çalışır) bak. Büyük modeller gerçekten gereken işlere kalır.
 - **Kontrolü ucuzdur.** Ek çağrı low eforla en ucuz modelde yapılır. Denememizde 80 çağrı API fiyatıyla 0,016 $ tuttu. Bu, prompt başına yaklaşık 0,0002 $ eder.
 - **Ölçümü iyi çıktı.** Seçilen basamaklar, her şeyi high eforlu tek bir güçlü modele göndermenin yaklaşık yarısına mal oldu. [İşe yarıyor mu?](#işe-yarıyor-mu) bölümüne bak.
 
-Ne kadar tasarruf edeceğin promptlarına ve bugün kullandığın modele bağlıdır. Zaten her şeyi en küçük modelle yapıyorsan claudestair daha az değil, daha çok kota kullanır.
+Ne kadar tasarruf edeceğin promptlarına ve bugün kullandığın modele bağlıdır. Zaten her şeyi küçük bir modelle yapıyorsan claudestair daha az değil, daha çok kota kullanır.
 
 ## Kurulum
 
@@ -70,10 +70,12 @@ claude plugin uninstall claudestair@claudestair
 
 | İşin zorluğu | Nereye gider |
 |---|---|
-| Sohbet, kısa sorular, çeviri, bilinen bir komutu çalıştırma | En küçük model |
-| Kod açıklama ya da özetleme, gündelik yazılar | Orta bir model |
+| Sohbet, kısa sorular, çeviri, bilinen bir komutu çalıştırma | En küçüğün bir üstündeki model |
+| Kod açıklama ya da özetleme, gündelik yazılar | Orta bir model, çoğu zaman aynısı |
 | Dikkatli analiz, mimari ve güvenlik soruları | Güçlü bir model |
 | Yalnızca en zor işler | Kullanabildiğin en güçlü model |
+
+**En küçük model kendiliğinden hiç cevap vermez.** Yalnızca her promptun kısa kontrolünü yapar. Adıyla istersen, sabitlersen ya da `<model> gelebilir` yazarsan cevap verir.
 
 Efor seviyesi `low`, `medium`, `high`, `xhigh` ya da `max` olabilir.
 
@@ -134,11 +136,11 @@ Promptuna şu cümlelerden biriyle başla. İngilizcesi de Türkçesi de çalı�
 | `never use <model>` | `<model> gelmesin` | O model hiç seçilmez |
 | `never use <model>, unless a newer one comes out` | `<model> gelmesin ama daha yenisi çıkarsa gelsin` | Şimdiki sürümü seçilmez, daha yenisi seçilebilir |
 | `<model> may answer again` | `<model> tekrar gelebilir` | O model için kural kalkar |
-| `you may use all models again` | `tüm modelleri kullanabilirsin` | Bütün kurallar kalkar |
+| `you may use all models again` | `tüm modelleri kullanabilirsin` | Bütün kurallar kalkar, en küçük model için de |
 
 "Bu sohbette" demezsen ayar **tüm sohbetlerde** geçerli olur. `Ayar: bu sohbette her zaman <model>` gibi bir satır ayarı doğrular. İçinde başka iş geçen bir cümle sıradan prompt sayılır. `testlerde her zaman <model> kullan` buna örnektir.
 
-Tam bu kelimeleri yazman gerekmez. Sınıflandırıcı başka söyleyişleri ve başka dilleri de anlar. Böyle bir kuralı ayrı bir mesaj olarak yaz, içinde kod işi olmasın. Yanlış anlayabilir, bu yüzden `Ayar:` satırına bak. Yasakladığın bir modeli adıyla istersen yine o cevaplar. En ucuz modeli yasaklarsan her promptun kısa kontrolünü yine o yapar. Sana cevap vermez.
+Tam bu kelimeleri yazman gerekmez. Sınıflandırıcı başka söyleyişleri ve başka dilleri de anlar. Böyle bir kuralı ayrı bir mesaj olarak yaz, içinde kod işi olmasın. Yanlış anlayabilir, bu yüzden `Ayar:` satırına bak. Yasakladığın bir modeli adıyla istersen yine o cevaplar. Neyi yasaklarsan yasakla, her promptun kısa kontrolünü yine en ucuz model yapar.
 
 ## Gizlilik: ne çalıştırır, ne gönderir
 
@@ -168,6 +170,7 @@ Kod işlerini açıp kendi kendini denetleyen 10 görevle küçük bir deneme ya
 
 Bu sonucu dikkatli oku:
 
+- Deneme, en küçük model dışarıda bırakılmadan önce yapıldı. Tasarruf şimdi büyük ihtimalle daha az, yeniden ölçmedik.
 - Sınıflandırıcı çağrılarının maliyeti dahil değil. 80 çağrı 0,016 $ tuttu.
 - claudestair'in daha büyük bir basamak seçtiği 8 görevin hepsini low eforlu en küçük model de çözdü. Yani claudestair orada fazla temkinliydi.
 - Sonra tarifini değiştirdik. İyi tarif edilmiş tek fonksiyonlar artık en küçük modele gitmeliydi. Bu yalnızca kısmen işe yaradı. Böyle bir basamakta iki denemeden biri başarısız oldu.

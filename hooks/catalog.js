@@ -118,17 +118,17 @@ export async function learnModels($, old) {
   const known = old?.seen === seen ? old.lines : []
   const lines = [...known]
   // The most that a listed line costs that this account cannot use.
-  let missing = 0
+  const missing = []
   for (const line of new Set(models.map(m => m.line))) {
     if (known.some(x => x.line === line)) continue
     const rung = await probeLine($, line, models, prices)
     if (!rung) {
-      missing = Math.max(missing, prices.get(models.find(m => m.line === line).name)?.price ?? 0)
+      missing.push(prices.get(models.find(m => m.line === line).name)?.price)
       continue
     }
     lines.push(rung)
   }
   if (!lines.length) return old
   lines.sort((a, b) => a.price - b.price)
-  return { models: models.filter(m => lines.some(x => x.line === m.line)), lines, rungs: sortRungs(lines), seen, isPlan, isTopMissing: missing > lines.at(-1).price, checkedAt: now }
+  return { models: models.filter(m => lines.some(x => x.line === m.line)), lines, rungs: sortRungs(lines), seen, isPlan, isTopMissing: missing.some(p => p > lines.at(-1).price), isSmallestMissing: missing.some(p => p < lines[0].price), checkedAt: now }
 }

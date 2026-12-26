@@ -12,7 +12,7 @@ claudestair is a mod for [Claude Code](https://code.claude.com/docs). It works i
 
 ```text
 > what does http 409 mean
-  small model · low · short factual question
+  middle model · low · short factual question
 
 > explain how login works in this project
   middle model · medium · explaining existing code
@@ -38,11 +38,11 @@ If you want coding work routed too, type `/claudestair code on`. We tested that 
 
 Your Claude usage limit goes further when small jobs run on small models. claudestair is built around that:
 
-- **It starts low.** Every prompt goes to the smallest model and lowest effort that should be enough. The big models are kept for work that needs them.
+- **It starts low.** Every prompt goes to the lowest step and lowest effort that should be enough. The smallest model is left out, see [below](#how-it-works). The big models are kept for work that needs them.
 - **It checks cheaply.** The extra call uses the cheapest model at low effort. In our test 80 of them cost $0.016 at API prices, about $0.0002 per prompt.
 - **It measured well.** The chosen steps cost about half of sending everything to one strong model at high effort. See [Does it work?](#does-it-work)
 
-How much you save depends on your prompts and on the model you use today. If you already run everything on the smallest model, claudestair will use more, not less.
+How much you save depends on your prompts and on the model you use today. If you already run everything on a small model, claudestair will use more, not less.
 
 ## Install
 
@@ -70,10 +70,12 @@ claude plugin uninstall claudestair@claudestair
 
 | Difficulty of the work | Where it goes |
 |---|---|
-| Chat, short questions, translation, running a known command | The smallest model |
-| Explaining or summarizing code, routine writing | A middle model |
+| Chat, short questions, translation, running a known command | The second smallest model |
+| Explaining or summarizing code, routine writing | A middle model, often the same one |
 | Careful analysis, architecture and security questions | A strong model |
 | Only the hardest problems | The strongest model you can use |
+
+**The smallest model never answers by itself.** It only does the short check of each prompt. It answers when you ask for it by name, pin it, or write `<model> may answer`.
 
 The effort level can be `low`, `medium`, `high`, `xhigh` or `max`.
 
@@ -134,11 +136,11 @@ Start your prompt with a sentence like these:
 | `never use <model>` | That model is never chosen |
 | `never use <model>, unless a newer one comes out` | Its current version is never chosen, a newer one may be |
 | `<model> may answer again` | Lifts the rule for that model |
-| `you may use all models again` | Lifts all rules |
+| `you may use all models again` | Lifts all rules, also for the smallest model |
 
 A setting applies to **all chats** unless you say "in this chat". A line such as `Setting: always <model> in this chat` confirms it. A sentence that contains other work, such as `always use <model> in tests`, is treated as a normal prompt. 
 
-You do not have to use these exact words. The classifier understands other wordings and other languages too. Write such a rule as a message of its own, without coding work in it. It can misread one, so check the `Setting:` line. A model you ruled out still answers when you ask it by name. If you rule out the cheapest model, it still does the short check of each prompt, but it does not answer you.
+You do not have to use these exact words. The classifier understands other wordings and other languages too. Write such a rule as a message of its own, without coding work in it. It can misread one, so check the `Setting:` line. A model you ruled out still answers when you ask it by name. The cheapest model still does the short check of each prompt, whatever you rule out.
 
 ## Privacy: what it runs and sends
 
@@ -168,6 +170,7 @@ We ran a small test with coding work turned on: 10 tasks that check themselves, 
 
 Read this with care:
 
+- We ran it before the smallest model was left out. The saving is likely smaller now, and we have not measured it again.
 - The cost of the classifier calls is not included. 80 of them cost $0.016.
 - The smallest model at low effort also solved all 8 tasks where claudestair had chosen something bigger. So claudestair was too careful there.
 - We then changed its guide to send well-described single functions to the smallest model. That helped only partly. One of two attempts on such a step failed.

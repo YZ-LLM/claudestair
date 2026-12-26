@@ -8,7 +8,7 @@
     {
       "name": "claudestair",
       "source": "./",
-      "description": "Sends each prompt to the smallest Claude model and lowest effort level that can handle it"
+      "description": "Sends each prompt to the lowest suitable Claude model and effort level"
     }
   ]
 }

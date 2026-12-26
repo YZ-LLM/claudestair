@@ -37,7 +37,7 @@ function parse(sentence, catalog) {
   const { models } = findNames(c, catalog)
   if (models.length !== 1) return null
   const [m] = models
-  if (LOWEST.test(c)) return { scope, change: { lowest: m.line } }
+  if (LOWEST.test(c)) return { scope, change: changeFor({ kind: 'lowest', names: [m.line] }, catalog.lines, {}) }
   if (HIGHEST.test(c)) return { scope, change: changeFor({ kind: 'highest', names: [m.line] }, catalog.lines, {}) }
   // Models that appear later may join, unlike with "always".
   if (ONLY.test(c) && m.model === m.line && !m.effort) return { scope, change: changeFor({ kind: 'only', names: [m.line] }, catalog.lines, {}) }

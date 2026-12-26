@@ -3,7 +3,7 @@ import { textsFor } from './texts.js'
 import { isStale, learnModels, nameOf } from './catalog.js'
 import { LEVEL_COUNT, instructions, parse, request, schema } from './classify.js'
 import { findNames, linesOf, mayHaveRule } from './names.js'
-import { changeFor, isStrongest, leastUse, needsPermission, rungFor, stairFor } from './stair.js'
+import { changeFor, isStrongest, leastUse, needsPermission, neverChosen, rungFor, stairFor } from './stair.js'
 
 // A second attempt gets more time.
 const TIMEOUTS_MS = [8000, 12000]
@@ -42,8 +42,9 @@ async function noteMenu($, model) {
   if (isStrongest(model, catalog.lines) && !(await $.store.get('agreed'))) await $.store.set('agreed', true)
 }
 
-// The setting, without the strongest line as long as the user has not agreed to it.
-async function withPermission($, setting) {
+// The setting, without the strongest and the smallest line as long as the user has not agreed to them.
+async function withPermission($, active) {
+  const setting = { ...active, never: neverChosen(catalog, active) }
   const waiting = needsPermission(catalog, { ...setting, isTrusted: setting.isTrusted || (await $.store.get('agreed')) })
   return { waiting, setting: waiting ? { ...setting, excluded: [...setting.excluded, { line: waiting.line }] } : setting }
 }
@@ -178,7 +179,7 @@ function line({ model, effort, reason }, texts) {
   return { name, row: `${name} · ${effort ?? texts.sessionEffort} · ${reason}` }
 }
 
-const defaults = { off: false, pinned: null, lowest: null, highest: null, excluded: [], isTrusted: false, code: false }
+const defaults = { off: false, pinned: null, lowest: null, highest: null, excluded: [], isTrusted: false, isSmallestAllowed: false, code: false }
 
 // Settings of this chat override the global ones.
 async function readSettings($) {
@@ -258,7 +259,7 @@ export function register(on) {
         : 'Confirm it in one short sentence in the language of the user. Do not use tools.'
       event = { ...e, context: [...(e.context ?? []), `The claudestair plugin already applied this model routing setting: ${summary}. ${note}`] }
       if (!rest) {
-        pending.set(e.text, catalog ? { model: stairFor(catalog.lines, (await readSettings($)).active)[0].model, effort: 'low', reason: texts.confirmed } : null)
+        pending.set(e.text, catalog ? { model: stairFor(catalog.lines, (await withPermission($, (await readSettings($)).active)).setting)[0].model, effort: 'low', reason: texts.confirmed } : null)
         return next(event)
       }
     }

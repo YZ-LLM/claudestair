@@ -1,7 +1,7 @@
 {
   "name": "claudestair",
-  "version": "0.12.1",
-  "description": "Sends each prompt to the smallest Claude model and lowest effort level that can handle it, and leaves coding work to your own model",
+  "version": "0.13.0",
+  "description": "Sends each prompt to the lowest suitable Claude model and effort level, and leaves coding work to your own model",
   "author": {
     "name": "veli"
   },

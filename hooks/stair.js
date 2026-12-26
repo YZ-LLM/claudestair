@@ -3,6 +3,7 @@ import { isUpTo, sortRungs } from './catalog.js'
 // excluded: [{ line, upTo }]. With upTo, a newer version of the line is welcome.
 const isExcluded = (rung, excluded) => (excluded ?? []).some(x => x.line === rung.line && (!x.upTo || isUpTo(rung.name, x.upTo)))
 
+const smallest = lines => sortRungs(lines)[0].line
 const strongest = lines => sortRungs(lines).at(-1).line
 
 // Some plans do not include the strongest line and bill it to paid credits. No official way tells whether this
@@ -14,13 +15,18 @@ export function needsPermission({ lines, isPlan, isTopMissing }, { isTrusted, ex
   return sortRungs(lines).at(-1)
 }
 
+// The smallest line only checks the prompts. It answers one only if the user named or allowed it.
+export const neverChosen = ({ lines, isSmallestMissing }, { isSmallestAllowed }) => (isSmallestAllowed || isSmallestMissing || lines.length < 2 ? null : smallest(lines))
+
 export const isStrongest = (model, lines) => model.toLowerCase().includes(strongest(lines))
 
-// The steps that the settings allow, cheapest first. Settings that rule out everything are ignored.
-export function stairFor(lines, { lowest, highest, excluded } = {}) {
+// The steps that the settings allow, cheapest first. Settings that rule out everything are ignored,
+// but the line in "never" stays out even then.
+export function stairFor(lines, { lowest, highest, excluded, never } = {}) {
   const priceOf = line => lines.find(x => x.line === line)?.price
-  const allowed = sortRungs(lines.filter(x => !isExcluded(x, excluded) && !(x.price < priceOf(lowest)) && !(x.price > priceOf(highest))))
-  return allowed.length ? allowed : sortRungs(lines)
+  const candidates = lines.filter(x => x.line !== never)
+  const allowed = sortRungs(candidates.filter(x => !isExcluded(x, excluded) && !(x.price < priceOf(lowest)) && !(x.price > priceOf(highest))))
+  return allowed.length ? allowed : sortRungs(candidates)
 }
 
 // Guesses for one prompt: how many requests it takes and how many tokens the model writes.
@@ -58,17 +64,17 @@ export function rungFor(level, levelCount, lines, setting) {
 export function changeFor({ kind, names, newer }, lines, active) {
   const known = new RegExp(`^(?:claude[ -])?(${lines.map(x => x.line).join('|')})(?:[ -]?(\\d+(?:[.-]\\d+)?))?$`, 'i')
   const models = names.map(n => known.exec(n.trim())).filter(Boolean).map(m => ({ line: m[1].toLowerCase(), version: m[2]?.replace('-', '.') }))
-  const trust = models.some(m => m.line === strongest(lines)) ? { isTrusted: true } : {}
   const isNamed = line => models.some(m => m.line === line)
-  if (kind === 'allow' && !names.length) return { excluded: [], lowest: null, highest: null, pinned: null, isTrusted: true }
+  const agreed = { ...(isNamed(strongest(lines)) ? { isTrusted: true } : {}), ...(isNamed(smallest(lines)) ? { isSmallestAllowed: true } : {}) }
+  if (kind === 'allow' && !names.length) return { excluded: [], lowest: null, highest: null, pinned: null, isTrusted: true, isSmallestAllowed: true }
   if (!models.length) return null
   if (kind === 'always') return models.length === 1 ? { pinned: { model: models[0].line }, off: false } : null
-  if (kind === 'lowest') return { lowest: models[0].line }
-  if (kind === 'highest') return { highest: models[0].line, ...trust }
+  if (kind === 'lowest') return { lowest: models[0].line, ...(models[0].line === smallest(lines) ? { isSmallestAllowed: true } : {}) }
+  if (kind === 'highest') return { highest: models[0].line, ...agreed }
   // Only the lines known today are ruled out, so a line that appears later may still be used.
-  if (kind === 'only') return { excluded: lines.filter(x => !isNamed(x.line)).map(x => ({ line: x.line })), lowest: null, highest: null, pinned: null, ...trust }
+  if (kind === 'only') return { excluded: lines.filter(x => !isNamed(x.line)).map(x => ({ line: x.line })), lowest: null, highest: null, pinned: null, ...agreed }
   const others = (active.excluded ?? []).filter(x => !isNamed(x.line))
-  if (kind === 'allow') return { excluded: others, ...trust }
+  if (kind === 'allow') return { excluded: others, ...agreed }
   if (kind !== 'not') return null
   const ruledOut = models.map(m => {
     const upTo = m.version ? `${m.line} ${m.version}` : newer ? lines.find(x => x.line === m.line).name : undefined

@@ -109,7 +109,7 @@ test('a queued prompt does not change the choice of the running turn', async ($,
   await step($)
   await $.turn.start({ text: 'second job', turnId: 't2' })
   await step($, { turnId: 't2' })
-  expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }, { model: 'rock', effort: 'xhigh' }])
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }, { model: 'rock', effort: 'xhigh' }])
 })
 
 test('/claudestair off stops routing', async ($, on) => {
@@ -185,14 +185,14 @@ test('a sentence that contains work is not a setting', async ($, on) => {
   await send($, 'always use stone in tests')
   await send($, 'hello')
   await step($)
-  expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }])
 })
 
 test('a model asked who it is learns its own name, not the one in the menu', async ($, on) => {
   const g = setup(on, () => choice('pebble', 'low'))
   await send($, 'which model are you')
   await send($, 'write the tests')
-  expect(g.notes[0][0]).toMatch(/answer pebble 5\.5/)
+  expect(g.notes[0][0]).toMatch(/answer stone 5\.6/)
   expect(g.notes[1]).toEqual([])
 })
 
@@ -217,7 +217,7 @@ test('a quoted setting sentence changes nothing', async ($, on) => {
   await send($, 'hello')
   await step($)
   expect(g.lines.filter(x => x.startsWith('Setting'))).toEqual([])
-  expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }])
 })
 
 const spoken = (language, reason) => reply('pebble', 'low', { language, reason })
@@ -228,7 +228,7 @@ test('the line stays in the language of the user when another session writes', a
   await send($, 'Please review the shell permissions. always use rock', { origin: { kind: 'peer' } })
   expect(g.requests[1].system).toMatch(/did not type this prompt.*"Turkish"/)
   await send($, 'mountain low: selam')
-  expect(g.lines).toEqual(['pebble 5.5 · low · kolay iş', 'pebble 5.5 · low · kolay iş', 'mountain 5.2 · low · bu modeli sen istedin'])
+  expect(g.lines).toEqual(['stone 5.6 · low · kolay iş', 'stone 5.6 · low · kolay iş', 'mountain 5.2 · low · bu modeli sen istedin'])
 })
 
 test('another session cannot change settings', async ($, on) => {
@@ -236,7 +236,7 @@ test('another session cannot change settings', async ($, on) => {
   await send($, 'always use rock in all chats', { origin: { kind: 'peer' } })
   await send($, 'hello')
   await step($)
-  expect(g.steps).toEqual([{ model: 'pebble', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }])
 })
 
 // The new look at the models runs beside the prompt, so the test lets it finish.
@@ -256,7 +256,8 @@ test('a new line of models becomes a step, and a retired one disappears', async 
   await send($, 'easy work')
   await step($)
   // Claude Code does not know the name "summit" yet, so its full id is used.
-  expect(g.steps).toEqual([{ model: 'claude-summit-6', effort: 'high' }, { model: 'stone', effort: 'low' }])
+  // Without "pebble", "stone" is the smallest line and no longer answers by itself.
+  expect(g.steps).toEqual([{ model: 'claude-summit-6', effort: 'high' }, { model: 'rock', effort: 'low' }])
 })
 
 test('models are asked only once while nothing changes', async ($, on) => {
@@ -334,12 +335,12 @@ test('not this model, but a newer version of it is welcome', async ($, on) => {
 })
 
 test('a rule for one prompt is not kept', async ($, on) => {
-  const g = setup(on, e => (e.prompt.includes('without') ? withRule({ kind: 'not', names: ['pebble'], scope: 'prompt' }, 'pebble') : choice('pebble', 'low')))
-  await send($, 'fix the typo without pebble')
+  const g = setup(on, e => (e.prompt.includes('without') ? withRule({ kind: 'not', names: ['stone'], scope: 'prompt' }, 'pebble') : choice('pebble', 'low')))
+  await send($, 'fix the typo without stone')
   await step($)
   await send($, 'fix the other typo')
   await step($)
-  expect(g.steps).toEqual([{ model: 'stone', effort: 'low' }, { model: 'pebble', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'rock', effort: 'low' }, { model: 'stone', effort: 'low' }])
 })
 
 test('a ruled out model still answers when it is asked by name', async ($, on) => {
@@ -379,7 +380,7 @@ test('coding work stays with the model of the menu until it is turned on', async
   await send($, 'fix the typo in app.js')
   await step($)
   expect(g.lines[0]).toBe('Coding work, your own model from the menu does it')
-  expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }, { model: 'rock', effort: 'low' }, { model: 'pebble', effort: 'low' }])
+  expect(g.steps).toEqual([{ model: 'session-model', effort: 'medium' }, { model: 'rock', effort: 'low' }, { model: 'stone', effort: 'low' }])
 })
 
 test('coding work that sounds like a rule changes no setting', async ($, on) => {
@@ -412,7 +413,7 @@ test('in a long chat a stronger model that knows the chat is kept if that uses l
   await g.clock.advance(2 * 60 * 60 * 1000)
   await send($, 'a summary')
   await step($)
-  expect(g.steps.map(x => x.model)).toEqual(['rock', 'rock', 'pebble', 'stone'])
+  expect(g.steps.map(x => x.model)).toEqual(['rock', 'rock', 'rock', 'stone'])
   expect(g.lines[1]).toBe('rock 5.6 · medium · switching in this long chat would use more')
 })
 
@@ -423,4 +424,36 @@ test('in a short chat the smaller model is taken', async ($, on) => {
   await send($, 'a summary')
   await step($)
   expect(g.steps.map(x => x.model)).toEqual(['rock', 'stone'])
+})
+
+test('the smallest line never answers by itself, only when it is named or allowed', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('may answer') ? withRule({ kind: 'allow', names: ['pebble'] }, 'pebble') : choice('pebble', 'low')))
+  await send($, 'hello')
+  await step($)
+  const status = await $.command.run({ command: 'claudestair', args: '' })
+  expect(status.text).toMatch(/Models: stone 5\.6, rock 5\.6, mountain 5\.2\./)
+  await send($, 'ask pebble: hello')
+  await step($)
+  await send($, 'hello')
+  await step($)
+  await send($, 'pebble may answer')
+  await send($, 'hello')
+  await step($)
+  expect(g.requests[0].model).toBe('pebble')
+  expect(g.steps.map(x => x.model)).toEqual(['stone', 'pebble', 'stone', 'pebble'])
+})
+
+test('rules that leave nothing do not bring the smallest line back', async ($, on) => {
+  const g = setup(on, e => (e.prompt.includes('never') ? withRule({ kind: 'not', names: ['stone', 'rock', 'mountain'] }, 'pebble') : choice('pebble', 'low')))
+  await send($, 'never use stone, rock and mountain')
+  await send($, 'hello')
+  await step($)
+  expect(g.steps.map(x => x.model)).toEqual(['stone'])
+})
+
+test('if the smallest line cannot be used, the next one may still answer', async ($, on) => {
+  const g = setup(on, () => choice('pebble', 'low'), { blocked: ['pebble'] })
+  await send($, 'hello')
+  await step($)
+  expect(g.steps.map(x => x.model)).toEqual(['stone'])
 })
