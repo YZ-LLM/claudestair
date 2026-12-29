@@ -116,8 +116,10 @@ Adını yazman yeter. Yazmadığın kısmı claudestair tamamlar.
 | Komut | Ne yapar |
 |---|---|
 | `/claudestair` | Durumu ve son seçimi gösterir |
-| `/claudestair on` | Yönlendirmeyi açar |
-| `/claudestair off` | Yönlendirmeyi kapatır |
+| `/claudestair on` | Yönlendirmeyi tüm sohbetlerde açar |
+| `/claudestair off` | Yönlendirmeyi tüm sohbetlerde kapatır |
+| `/claudestair chat on` | Yönlendirmeyi yalnızca bu sohbette açar |
+| `/claudestair chat off` | Yönlendirmeyi yalnızca bu sohbette kapatır |
 | `/claudestair code on` | Kod işlerini de yönlendirir |
 | `/claudestair code off` | Kod işlerini menüdeki modele bırakır (varsayılan) |
 | `/claudestair reset` | Tüm sohbetlerin ve bu sohbetin ayarlarını siler |

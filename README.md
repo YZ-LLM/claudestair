@@ -116,8 +116,10 @@ This holds for that one prompt. It may go above the highest model you set. `don'
 | Command | What it does |
 |---|---|
 | `/claudestair` | Shows the status and the last choice |
-| `/claudestair on` | Turns routing on |
-| `/claudestair off` | Turns routing off |
+| `/claudestair on` | Turns routing on in all chats |
+| `/claudestair off` | Turns routing off in all chats |
+| `/claudestair chat on` | Turns routing on in this chat only |
+| `/claudestair chat off` | Turns routing off in this chat only |
 | `/claudestair code on` | Routes coding work too |
 | `/claudestair code off` | Leaves coding work to the model from the menu (default) |
 | `/claudestair reset` | Clears the settings for all chats and for this chat |

@@ -26,7 +26,7 @@ const EN = {
   excluded: x => `not used: ${x}`,
   untilNewer: x => `${x} (a newer one may come)`,
   allAllowed: 'all models may be used',
-  status: ({ off, code, steps, waiting = '', pinned, last }) => `claudestair is ${off ? 'off' : 'on'}. Models: ${steps || 'unknown'}.${waiting} Coding work: ${code ? 'routed too' : 'your model from the menu'}.${pinned ? ` Pinned model: ${pinned}.` : ''} Last choice: ${last ?? 'none'}`,
+  status: ({ off, isOnlyHere, code, steps, waiting = '', pinned, last }) => `claudestair is ${off ? 'off' : 'on'}${isOnlyHere ? ` in this chat, ${off ? 'on' : 'off'} in the others` : ''}. Models: ${steps || 'unknown'}.${waiting} Coding work: ${code ? 'routed too' : 'your model from the menu'}.${pinned ? ` Pinned model: ${pinned}.` : ''} Last choice: ${last ?? 'none'}`,
 }
 
 const TR = {
@@ -56,7 +56,7 @@ const TR = {
   excluded: x => `kullanılmayanlar: ${x}`,
   untilNewer: x => `${x} (daha yenisi gelebilir)`,
   allAllowed: 'tüm modeller kullanılabilir',
-  status: ({ off, code, steps, waiting = '', pinned, last }) => `claudestair ${off ? 'kapalı' : 'açık'}. Modeller: ${steps || 'bilinmiyor'}.${waiting} Kod işleri: ${code ? 'yönlendiriliyor' : 'menüdeki modelin'}.${pinned ? ` Sabit model: ${pinned}.` : ''} Son seçim: ${last ?? 'yok'}`,
+  status: ({ off, isOnlyHere, code, steps, waiting = '', pinned, last }) => `claudestair ${isOnlyHere ? 'bu sohbette ' : ''}${off ? 'kapalı' : 'açık'}${isOnlyHere ? `, diğerlerinde ${off ? 'açık' : 'kapalı'}` : ''}. Modeller: ${steps || 'bilinmiyor'}.${waiting} Kod işleri: ${code ? 'yönlendiriliyor' : 'menüdeki modelin'}.${pinned ? ` Sabit model: ${pinned}.` : ''} Son seçim: ${last ?? 'yok'}`,
 }
 
 export const textsFor = language => (/^(?:turkish|türkçe)$/i.test(language ?? '') ? TR : EN)

@@ -206,7 +206,7 @@ export function register(on) {
     await $.command.register({
       name: 'claudestair',
       description: 'Turn routing on or off, reset its settings, or show its status',
-      argumentHint: '[on|off|code on|code off|reset]',
+      argumentHint: '[on|off|chat on|chat off|code on|code off|reset]',
     })
     // Not awaited: the session must not wait for this.
     void readCatalog($).catch(() => {})
@@ -218,18 +218,20 @@ export function register(on) {
     const arg = e.args.trim().toLowerCase()
     if (arg === 'off') await writeSettings($, { scope: 'global', change: { off: true } })
     if (arg === 'on') await writeSettings($, { scope: 'global', change: { off: false } })
+    if (arg === 'chat off') await writeSettings($, { scope: 'chat', change: { off: true } })
+    if (arg === 'chat on') await writeSettings($, { scope: 'chat', change: { off: false } })
     if (arg === 'code on') await writeSettings($, { scope: 'global', change: { code: true } })
     if (arg === 'code off') await writeSettings($, { scope: 'global', change: { code: false } })
     if (arg === 'reset') {
       await $.store.set('global', {})
       await $.store.set('chat:' + (await $.session.id()), {})
     }
-    const { active } = await readSettings($)
+    const { active, global } = await readSettings($)
     const texts = textsFor(await $.store.get('language'))
     const permission = catalog && await withPermission($, active)
     const last = lastChoice && catalog ? line(lastChoice, texts).row : null
     return {
-      text: texts.status({ off: active.off, code: active.code, steps: catalog && stairFor(catalog.lines, permission.setting).map(x => x.name).join(', '), waiting: permission?.waiting ? texts.needsPermission(permission.waiting) : '', pinned: active.pinned?.model, last }),
+      text: texts.status({ off: active.off, isOnlyHere: active.off !== Boolean(global.off), code: active.code, steps: catalog && stairFor(catalog.lines, permission.setting).map(x => x.name).join(', '), waiting: permission?.waiting ? texts.needsPermission(permission.waiting) : '', pinned: active.pinned?.model, last }),
       isTextDisplayOnly: true,
     }
   })

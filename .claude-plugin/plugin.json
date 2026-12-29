@@ -1,6 +1,6 @@
 {
   "name": "claudestair",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Sends each prompt to the lowest suitable Claude model and effort level, and leaves coding work to your own model",
   "author": {
     "name": "veli"

@@ -15,7 +15,7 @@ const ok = text => ({ value: { status: 200, ok: true, headers: {}, text } })
 const down = { value: { status: 503, ok: false, headers: {}, text: '' } }
 
 function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true, hasPrices = true, answers = VERSION, menu = 'mountain', context = 0 } = {}) {
-  const seen = { requests: [], probes: [], steps: [], notes: [], lines: [], menu, context, models, answers, versions: { ...VERSION }, clock: mock.clock(on, { now: 1e12 }) }
+  const seen = { chat: 's1', requests: [], probes: [], steps: [], notes: [], lines: [], menu, context, models, answers, versions: { ...VERSION }, clock: mock.clock(on, { now: 1e12 }) }
   let usd = 0
   mock.store(on, {})
   on('session.authorize', () => ({ value: { handle: 'h', kind: 'bearer' } }))
@@ -25,7 +25,7 @@ function setup(on, answer, { models = MODELS, blocked = [], hasModelList = true,
     return hasPrices ? ok(priceList(seen.models)) : down
   })
   on('session.messages', () => ({ value: [] }))
-  on('session.id', () => ({ value: 's1' }))
+  on('session.id', () => ({ value: seen.chat }))
   on('session.model', () => ({ value: seen.menu }))
   on('ui.log', ($, e) => {
     seen.lines.push(e.text)
@@ -456,4 +456,22 @@ test('if the smallest line cannot be used, the next one may still answer', async
   await send($, 'hello')
   await step($)
   expect(g.steps.map(x => x.model)).toEqual(['stone'])
+})
+
+test('chat off and chat on change only this chat', async ($, on) => {
+  const g = setup(on, () => choice('stone', 'low'))
+  const run = async args => (await $.command.run({ command: 'claudestair', args })).text
+  const hello = async chat => {
+    g.chat = chat
+    await send($, 'hello')
+    await step($)
+    return g.steps.at(-1).model
+  }
+  expect(await run('chat off')).toMatch(/is off in this chat, on in the others\./)
+  expect(await hello('s1')).toBe('session-model')
+  expect(await hello('s2')).toBe('stone')
+  expect(await run('off')).toMatch(/is off\./)
+  expect(await run('chat on')).toMatch(/is on in this chat, off in the others\./)
+  expect(await hello('s2')).toBe('stone')
+  expect(await hello('s3')).toBe('session-model')
 })
